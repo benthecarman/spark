@@ -131,19 +131,12 @@ func TestCreateLightningHTLCTransaction_BuildsExpectedTxFromExpectedParams(t *te
 	htlcTx, err := CreateLightningHTLCTransaction(rawTx, vout, network, sequence, hash, hashLockPubKey, sequenceLockPubKey)
 	require.NoError(t, err)
 
-	htlcTxHex, err := common.SerializeTxHex(htlcTx)
+	expectedTxHex := "0300000001d4b9193b8a28d4a986a15f17f5fe4e310c1d73e34865a24d04d39e37dddaccff00000000004e070000020002000000000000225120573d333655621b3276ee0d88da29a46479a29e74e7062db89806069cfe8bf2a100000000000000000451024e7300000000"
+	htlcTxNoWitnessHex, err := common.SerializeTxNoWitnessHex(htlcTx)
 	require.NoError(t, err)
-
-	expectedTxWithWitnessHex := "03000000000101d4b9193b8a28d4a986a15f17f5fe4e310c1d73e34865a24d04d39e37dddaccff00000000004e0700000200020000000000002251207898ca6a523e1724e99e3f6eb9bbd36eba16e6b15304921854e3c6b1174574b200000000000000000451024e7301406edf601068e37dc1222de88f2cbceaf9bcaa391683a7f393a40a68dc37d8765a7fae02793c4c3981101d6f35a9b9cd3a901c5f109f58a76ffaf8838c80670b5900000000"
-	expectedTxWithWitness, err := common.TxFromRawTxHex(expectedTxWithWitnessHex)
-	require.NoError(t, err)
-
-	expectedTxHex, err := common.SerializeTxNoWitnessHex(expectedTxWithWitness)
-	require.NoError(t, err)
-
 	require.Equal(t,
 		expectedTxHex,
-		htlcTxHex,
+		htlcTxNoWitnessHex,
 	)
 }
 
@@ -160,7 +153,7 @@ func TestCreateHTLCTaprootAddress(t *testing.T) {
 	address, err := CreateLightningHTLCTaprootAddressWithSequence(btcnetwork.Regtest, hash, pk1, 2160, pk2)
 	require.NoError(t, err)
 
-	require.Equal(t, "bcrt1p0kdvjnm6mz6zzhnkxhhdw6gemt9cjyvmnn48evlfx7s9hn3a8dxqq7g3eg", address.String())
+	require.Equal(t, "bcrt1pfsk9gy3kmmmq2wnyk5jvy72szlnyh3t5gqh4pdkly6tn9gem3x5syhshne", address.String())
 }
 
 func TestCreateHashLockScript(t *testing.T) {
@@ -175,7 +168,7 @@ func TestCreateHashLockScript(t *testing.T) {
 
 	require.Equal(
 		t,
-		"a82002d3bb7a73d1cbdf5193f69bfdac92143703b4e90d7e993dd5644bdda1c0bde1882047997a5c32ccf934257a675c306bf6ec37019358240156628af62baad7066a83ac",
+		"82012088a82002d3bb7a73d1cbdf5193f69bfdac92143703b4e90d7e993dd5644bdda1c0bde1882047997a5c32ccf934257a675c306bf6ec37019358240156628af62baad7066a83ac",
 		hex.EncodeToString(script),
 	)
 }

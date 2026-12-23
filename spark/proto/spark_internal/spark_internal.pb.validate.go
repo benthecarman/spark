@@ -769,6 +769,8 @@ func (m *SigningJob) validate(all bool) error {
 
 	}
 
+	// no validation rules for AdaptorV2
+
 	if len(errors) > 0 {
 		return SigningJobMultiError(errors)
 	}

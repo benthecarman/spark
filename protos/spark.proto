@@ -1967,6 +1967,9 @@ message AdaptorPublicKeyPackage {
     bytes adaptor_public_key = 1;
     bytes direct_adaptor_public_key = 2;
     bytes direct_from_cpfp_adaptor_public_key = 3;
+    // Version 2 adaptor signing, whose FROST binding factors include the
+    // adaptor point. The caller's own signature shares must use the same version.
+    bool adaptor_v2 = 4;
 }
 
 enum TreeNodeStatus {
@@ -1996,6 +1999,12 @@ enum TreeNodeStatus {
     // when it confirms — the SE never observes the broadcast. Terminal: the leaf
     // can no longer be used off-chain, and recovery is on L1.
     TREE_NODE_STATUS_WATCHTOWER_EXIT_RECOVERED = 15;
+    // A leaf whose outbound lightning send was returned. The HTLC refund
+    // signed for that transfer stays valid, so the leaf is owned but not
+    // spendable until the owner renews it through renew_leaf. Other transfer
+    // types return to AVAILABLE: their refunds only gain a witness together
+    // with the key tweak.
+    TREE_NODE_STATUS_RETURNED = 16;
 }
 
 message WalletSetting {

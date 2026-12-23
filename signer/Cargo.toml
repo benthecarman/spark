@@ -19,8 +19,8 @@ prost-types = "0.13.3"
 tonic = "0.12.3"
 tokio = { version = "1.41.0", features = ["macros", "rt-multi-thread", "signal"] }
 tokio-stream = "0.1.16"
-frost-secp256k1-tr = { git = "https://github.com/lightsparkdev/frost", rev = "997427e5c09e62459230ad711ef3a33fb64b9424" }
-frost-core = { git = "https://github.com/lightsparkdev/frost", rev = "997427e5c09e62459230ad711ef3a33fb64b9424" }
+frost-secp256k1-tr = { git = "https://github.com/lightsparkdev/frost", rev = "0248c4be09f878cac5c284244da36ef3a185b001" }
+frost-core = { git = "https://github.com/lightsparkdev/frost", rev = "0248c4be09f878cac5c284244da36ef3a185b001" }
 rand = "0.8.5"
 serde = "1.0.214"
 serde_bytes = "0.11.15"

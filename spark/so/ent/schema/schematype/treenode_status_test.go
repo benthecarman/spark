@@ -41,6 +41,7 @@ func TestTreeNodeStatusCanBecomeAvailable(t *testing.T) {
 		TreeNodeStatusInvestigation:  true,
 		TreeNodeStatusLost:           true,
 		TreeNodeStatusRenewLocked:    true,
+		TreeNodeStatusReturned:       true,
 	}
 	for _, v := range (TreeNodeStatus("")).Values() {
 		s := TreeNodeStatus(v)
@@ -65,6 +66,7 @@ func TestTreeNodeStatusShouldMarkParentExited(t *testing.T) {
 		TreeNodeStatusRenewLocked:    true,
 		TreeNodeStatusInvestigation:  true,
 		TreeNodeStatusLost:           true,
+		TreeNodeStatusReturned:       true,
 	}
 	for _, v := range (TreeNodeStatus("")).Values() {
 		s := TreeNodeStatus(v)
@@ -178,6 +180,16 @@ func TestTreeNodeStatusWatchtowerExitRecovered(t *testing.T) {
 	// Neither exit sweep may overwrite it: both write a weaker claim.
 	assert.Contains(t, ParentExitSweepExcludedStatuses(), TreeNodeStatusWatchtowerExitRecovered)
 	assert.Contains(t, WatchtowerExitSweepExcludedStatuses(), TreeNodeStatusWatchtowerExitRecovered)
+}
+
+func TestTreeNodeStatusReturned(t *testing.T) {
+	// A returned leaf is owned and renewable, but its valid HTLC refund keeps
+	// it out of the spendable pool until renew_leaf completes.
+	assert.False(t, TreeNodeStatusReturned.IsTerminal())
+	assert.True(t, TreeNodeStatusReturned.CanBecomeAvailable())
+	assert.False(t, TreeNodeStatusReturned.IsExitedToL1())
+	assert.True(t, TreeNodeStatusReturned.CountsForOccupancy())
+	assert.True(t, TreeNodeStatusReturned.ShouldMarkParentExited())
 }
 
 func TestTreeNodeStatusCreationAbandoned(t *testing.T) {

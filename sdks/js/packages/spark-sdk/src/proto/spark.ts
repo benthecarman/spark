@@ -786,6 +786,14 @@ export enum TreeNodeStatus {
    * can no longer be used off-chain, and recovery is on L1.
    */
   TREE_NODE_STATUS_WATCHTOWER_EXIT_RECOVERED = 15,
+  /**
+   * TREE_NODE_STATUS_RETURNED - A leaf whose outbound lightning send was returned. The HTLC refund
+   * signed for that transfer stays valid, so the leaf is owned but not
+   * spendable until the owner renews it through renew_leaf. Other transfer
+   * types return to AVAILABLE: their refunds only gain a witness together
+   * with the key tweak.
+   */
+  TREE_NODE_STATUS_RETURNED = 16,
   UNRECOGNIZED = -1,
 }
 
@@ -839,6 +847,9 @@ export function treeNodeStatusFromJSON(object: any): TreeNodeStatus {
     case 15:
     case "TREE_NODE_STATUS_WATCHTOWER_EXIT_RECOVERED":
       return TreeNodeStatus.TREE_NODE_STATUS_WATCHTOWER_EXIT_RECOVERED;
+    case 16:
+    case "TREE_NODE_STATUS_RETURNED":
+      return TreeNodeStatus.TREE_NODE_STATUS_RETURNED;
     case -1:
     case "UNRECOGNIZED":
     default:
@@ -880,6 +891,8 @@ export function treeNodeStatusToJSON(object: TreeNodeStatus): string {
       return "TREE_NODE_STATUS_WATCHTOWER_EXITED";
     case TreeNodeStatus.TREE_NODE_STATUS_WATCHTOWER_EXIT_RECOVERED:
       return "TREE_NODE_STATUS_WATCHTOWER_EXIT_RECOVERED";
+    case TreeNodeStatus.TREE_NODE_STATUS_RETURNED:
+      return "TREE_NODE_STATUS_RETURNED";
     case TreeNodeStatus.UNRECOGNIZED:
     default:
       return "UNRECOGNIZED";
@@ -2944,6 +2957,11 @@ export interface AdaptorPublicKeyPackage {
   adaptorPublicKey: Uint8Array;
   directAdaptorPublicKey: Uint8Array;
   directFromCpfpAdaptorPublicKey: Uint8Array;
+  /**
+   * Version 2 adaptor signing, whose FROST binding factors include the
+   * adaptor point. The caller's own signature shares must use the same version.
+   */
+  adaptorV2: boolean;
 }
 
 export interface WalletSetting {
@@ -23747,6 +23765,7 @@ function createBaseAdaptorPublicKeyPackage(): AdaptorPublicKeyPackage {
     adaptorPublicKey: new Uint8Array(0),
     directAdaptorPublicKey: new Uint8Array(0),
     directFromCpfpAdaptorPublicKey: new Uint8Array(0),
+    adaptorV2: false,
   };
 }
 
@@ -23760,6 +23779,9 @@ export const AdaptorPublicKeyPackage: MessageFns<AdaptorPublicKeyPackage> = {
     }
     if (message.directFromCpfpAdaptorPublicKey.length !== 0) {
       writer.uint32(26).bytes(message.directFromCpfpAdaptorPublicKey);
+    }
+    if (message.adaptorV2 !== false) {
+      writer.uint32(32).bool(message.adaptorV2);
     }
     return writer;
   },
@@ -23795,6 +23817,14 @@ export const AdaptorPublicKeyPackage: MessageFns<AdaptorPublicKeyPackage> = {
           message.directFromCpfpAdaptorPublicKey = reader.bytes();
           continue;
         }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.adaptorV2 = reader.bool();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -23813,6 +23843,7 @@ export const AdaptorPublicKeyPackage: MessageFns<AdaptorPublicKeyPackage> = {
       directFromCpfpAdaptorPublicKey: isSet(object.directFromCpfpAdaptorPublicKey)
         ? bytesFromBase64(object.directFromCpfpAdaptorPublicKey)
         : new Uint8Array(0),
+      adaptorV2: isSet(object.adaptorV2) ? globalThis.Boolean(object.adaptorV2) : false,
     };
   },
 
@@ -23827,6 +23858,9 @@ export const AdaptorPublicKeyPackage: MessageFns<AdaptorPublicKeyPackage> = {
     if (message.directFromCpfpAdaptorPublicKey.length !== 0) {
       obj.directFromCpfpAdaptorPublicKey = base64FromBytes(message.directFromCpfpAdaptorPublicKey);
     }
+    if (message.adaptorV2 !== false) {
+      obj.adaptorV2 = message.adaptorV2;
+    }
     return obj;
   },
 
@@ -23838,6 +23872,7 @@ export const AdaptorPublicKeyPackage: MessageFns<AdaptorPublicKeyPackage> = {
     message.adaptorPublicKey = object.adaptorPublicKey ?? new Uint8Array(0);
     message.directAdaptorPublicKey = object.directAdaptorPublicKey ?? new Uint8Array(0);
     message.directFromCpfpAdaptorPublicKey = object.directFromCpfpAdaptorPublicKey ?? new Uint8Array(0);
+    message.adaptorV2 = object.adaptorV2 ?? false;
     return message;
   },
 };

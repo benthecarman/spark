@@ -285,6 +285,7 @@ func marshalSigningJobHelper(job *helper.SigningJobWithPregeneratedNonce) (*pbin
 		Commitments:        commitments,
 		UserCommitments:    userCommitments,
 		AdaptorPublicKey:   adaptorPublicKey,
+		AdaptorV2:          job.AdaptorV2,
 		SigningScheme:      job.SigningScheme,
 		SubuserCommitments: job.SubUserCommitments,
 	}, nil

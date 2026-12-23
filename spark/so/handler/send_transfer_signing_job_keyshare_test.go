@@ -55,7 +55,7 @@ func TestBuildSigningJobForRefundLoadedKeyshareEdgeNeedsNoDatabase(t *testing.T)
 	}
 	detached.Edges.SigningKeyshare = node.Edges.SigningKeyshare
 
-	helperJob, err := buildSigningJobForRefund(t.Context(), job, detached, detached.RawTx, uuid.New(), keys.Public{})
+	helperJob, err := buildSigningJobForRefund(t.Context(), job, detached, detached.RawTx, uuid.New(), keys.Public{}, false)
 	require.NoError(t, err)
 	require.Equal(t, node.Edges.SigningKeyshare.ID, helperJob.SigningKeyshareID)
 }
@@ -68,7 +68,7 @@ func TestBuildSigningJobForRefundMissingKeyshareEdgeFallsBackToQuery(t *testing.
 	refundRaw := sendTransferKeyshareTestRefundJob(t, rng, parentTx)
 	job := parseSendRefundJob(t, createSendTransferUserSignedJob(t, rng, leaf.ID.String(), refundRaw))
 
-	helperJob, err := buildSigningJobForRefund(ctx, job, leaf, leaf.RawTx, uuid.New(), keys.Public{})
+	helperJob, err := buildSigningJobForRefund(ctx, job, leaf, leaf.RawTx, uuid.New(), keys.Public{}, false)
 	require.NoError(t, err)
 
 	expectedID, err := leaf.QuerySigningKeyshare().OnlyID(ctx)

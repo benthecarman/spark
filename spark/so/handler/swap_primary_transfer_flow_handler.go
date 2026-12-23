@@ -44,6 +44,7 @@ type parsedSwapTransferRequest struct {
 	senderIDPK    keys.Public
 	receiverIDPK  keys.Public
 	adaptorPubKey keys.Public
+	adaptorV2     bool
 }
 
 // parseSwapTransferRequest extracts and validates the structural fields shared
@@ -102,6 +103,7 @@ func parseSwapTransferRequest(transferReq *pb.StartTransferRequest, adaptorKeys 
 		senderIDPK:    senderIDPK,
 		receiverIDPK:  receiverIDPK,
 		adaptorPubKey: adaptorPubKey,
+		adaptorV2:     adaptorKeys.GetAdaptorV2(),
 	}, nil
 }
 
@@ -127,8 +129,9 @@ func signSwapRefundsRound2(
 	pkg *transferpkg.Package,
 	leafMap map[string]*ent.TreeNode,
 	adaptorPubKey keys.Public,
+	adaptorV2 bool,
 ) (proto.Message, error) {
-	jobs, err := buildSendTransferLocalSigningJobs(ctx, transferID, pkg, leafMap, TransferAdaptorPublicKeys{cpfpAdaptorPubKey: adaptorPubKey})
+	jobs, err := buildSendTransferLocalSigningJobs(ctx, transferID, pkg, leafMap, TransferAdaptorPublicKeys{cpfpAdaptorPubKey: adaptorPubKey, cpfpAdaptorV2: adaptorV2})
 	if err != nil {
 		return nil, fmt.Errorf("failed to build local signing jobs: %w", err)
 	}
@@ -281,7 +284,7 @@ func (h *SwapPrimaryTransferFlowHandler) Prepare(ctx context.Context, op proto.M
 	if err != nil {
 		return nil, err
 	}
-	return signSwapRefundsRound2(ctx, h.config, parsed.transferID, parsed.pkg, leafMap, parsed.adaptorPubKey)
+	return signSwapRefundsRound2(ctx, h.config, parsed.transferID, parsed.pkg, leafMap, parsed.adaptorPubKey, parsed.adaptorV2)
 }
 
 // prepareSwapTransfer is the shared Prepare body for both swap v3 legs:
@@ -583,7 +586,7 @@ func buildSwapCoordinatorSigningJobs(ctx context.Context, parsed parsedSwapTrans
 	for _, leaf := range leaves {
 		leafMap[leaf.ID.String()] = leaf
 	}
-	return buildSendTransferAggregationJobs(ctx, parsed.transferID, parsed.pkg, leafMap, TransferAdaptorPublicKeys{cpfpAdaptorPubKey: parsed.adaptorPubKey})
+	return buildSendTransferAggregationJobs(ctx, parsed.transferID, parsed.pkg, leafMap, TransferAdaptorPublicKeys{cpfpAdaptorPubKey: parsed.adaptorPubKey, cpfpAdaptorV2: parsed.adaptorV2})
 }
 
 // initiateSwapPrimaryTransferConsensus runs the swap v3 primary leg through

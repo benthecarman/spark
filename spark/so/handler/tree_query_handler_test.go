@@ -356,6 +356,11 @@ func TestQueryNodes_StatusField(t *testing.T) {
 			status:        st.TreeNodeStatusRenewLocked,
 			shouldBeFound: true,
 		},
+		{
+			name:          "Returned status",
+			status:        st.TreeNodeStatusReturned,
+			shouldBeFound: true,
+		},
 	}
 
 	// Create tree nodes with different statuses
@@ -427,6 +432,7 @@ func TestQueryNodes_StatusField(t *testing.T) {
 		Statuses: []pb.TreeNodeStatus{
 			pb.TreeNodeStatus_TREE_NODE_STATUS_AVAILABLE,
 			pb.TreeNodeStatus_TREE_NODE_STATUS_FROZEN_BY_ISSUER,
+			pb.TreeNodeStatus_TREE_NODE_STATUS_RETURNED,
 		},
 	}
 
@@ -434,12 +440,16 @@ func TestQueryNodes_StatusField(t *testing.T) {
 	require.NoError(t, err)
 
 	// Verify only the requested statuses are returned
-	require.Len(t, respWithStatus.GetNodes(), 2)
+	require.Len(t, respWithStatus.GetNodes(), 3)
 	for _, node := range respWithStatus.GetNodes() {
 		require.Contains(t, []string{
 			string(st.TreeNodeStatusAvailable),
 			string(st.TreeNodeStatusFrozenByIssuer),
+			string(st.TreeNodeStatusReturned),
 		}, node.GetStatus(), "Node should have one of the requested statuses")
+		if node.GetStatus() == string(st.TreeNodeStatusReturned) {
+			require.Equal(t, pb.TreeNodeStatus_TREE_NODE_STATUS_RETURNED, node.GetTreenodeStatus())
+		}
 	}
 
 	// Test QueryNodes with node IDs (should return all statuses, no filtering)

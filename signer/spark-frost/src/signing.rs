@@ -70,14 +70,24 @@ pub fn frost_build_signin_package(
     message: &[u8],
     signing_participants_groups: Option<Vec<BTreeSet<Identifier>>>,
     adaptor_public_key: &[u8],
+    adaptor_v2: bool,
 ) -> SigningPackage {
     let adaptor_public_key = VerifyingKey::deserialize(adaptor_public_key).ok();
-    SigningPackage::new_with_adaptor(
-        signing_commitments,
-        signing_participants_groups,
-        message,
-        adaptor_public_key,
-    )
+    if adaptor_v2 {
+        SigningPackage::new_with_adaptor_v2(
+            signing_commitments,
+            signing_participants_groups,
+            message,
+            adaptor_public_key,
+        )
+    } else {
+        SigningPackage::new_with_adaptor(
+            signing_commitments,
+            signing_participants_groups,
+            message,
+            adaptor_public_key,
+        )
+    }
 }
 
 /// A sub-user's FROST identifier is the scalar equal to its position; the
@@ -348,6 +358,7 @@ fn sign_frost_job(job: &FrostSigningJob, req: &SignFrostRequest) -> Result<Signa
         &job.message,
         Some(signing_participants_groups),
         &job.adaptor_public_key,
+        job.adaptor_v2,
     );
 
     tracing::info!("Building signing package completed");
@@ -385,7 +396,7 @@ fn sign_frost_job_mpc(
             "user_commitments must be absent with SIGNING_SCHEME_MPC_USER_GROUP".to_string(),
         );
     }
-    if !job.adaptor_public_key.is_empty() {
+    if !job.adaptor_public_key.is_empty() || job.adaptor_v2 {
         return Err(
             "adaptor signatures are not supported with SIGNING_SCHEME_MPC_USER_GROUP".to_string(),
         );
@@ -511,6 +522,7 @@ pub fn aggregate_frost(req: &AggregateFrostRequest) -> Result<AggregateFrostResp
         &req.message,
         Some(signing_participants_groups),
         &req.adaptor_public_key,
+        req.adaptor_v2,
     );
 
     let signature_shares = frost_signature_shares_from_proto(
@@ -564,7 +576,7 @@ fn aggregate_frost_mpc(req: &AggregateFrostRequest) -> Result<AggregateFrostResp
             "single-user fields must be absent with SIGNING_SCHEME_MPC_USER_GROUP".to_string(),
         );
     }
-    if !req.adaptor_public_key.is_empty() {
+    if !req.adaptor_public_key.is_empty() || req.adaptor_v2 {
         return Err(
             "adaptor signatures are not supported with SIGNING_SCHEME_MPC_USER_GROUP".to_string(),
         );
@@ -723,6 +735,7 @@ pub fn validate_signature_share(req: &ValidateSignatureShareRequest) -> Result<(
         &req.message,
         Some(signing_participants_groups),
         &adaptor_key,
+        false,
     );
 
     let dummy_signing_share = SigningShare::deserialize(&[0; 32])
@@ -773,6 +786,7 @@ mod tests {
         keys::{EvenY, KeyPackage as FrostKP, PublicKeyPackage, Tweak},
         Identifier, VerifyingKey,
     };
+    use k256::elliptic_curve::PrimeField;
     use rand::thread_rng;
     use std::collections::{BTreeMap, HashMap};
 
@@ -834,6 +848,15 @@ mod tests {
     /// Run one full legacy round-1 + round-2 signing pass over `message` and
     /// return the AggregateFrostRequest that a coordinator would send.
     fn build_legacy_aggregate_request(keys: &LegacyKeys, message: &[u8]) -> AggregateFrostRequest {
+        build_legacy_aggregate_request_with(keys, message, vec![], false)
+    }
+
+    fn build_legacy_aggregate_request_with(
+        keys: &LegacyKeys,
+        message: &[u8],
+        adaptor_public_key: Vec<u8>,
+        adaptor_v2: bool,
+    ) -> AggregateFrostRequest {
         let mut rng = thread_rng();
         let user_identifier = Identifier::derive(b"user").unwrap();
 
@@ -893,9 +916,10 @@ mod tests {
                 }),
                 commitments: se_proto_commitments.clone(),
                 user_commitments: Some(user_proto_commitment.clone()),
-                adaptor_public_key: vec![],
+                adaptor_public_key: adaptor_public_key.clone(),
                 signing_scheme: SigningScheme::Unspecified.into(),
                 subuser_commitments: vec![],
+                adaptor_v2,
             };
             let resp = sign_frost(&SignFrostRequest {
                 signing_jobs: vec![job],
@@ -930,9 +954,10 @@ mod tests {
             }),
             commitments: se_proto_commitments.clone(),
             user_commitments: Some(user_proto_commitment.clone()),
-            adaptor_public_key: vec![],
+            adaptor_public_key: adaptor_public_key.clone(),
             signing_scheme: SigningScheme::Unspecified.into(),
             subuser_commitments: vec![],
+            adaptor_v2,
         };
         let user_resp = sign_frost(&SignFrostRequest {
             signing_jobs: vec![user_job],
@@ -955,9 +980,10 @@ mod tests {
             user_commitments: Some(user_proto_commitment),
             user_public_key: keys.user_vk.serialize().unwrap().to_vec(),
             user_signature_share,
-            adaptor_public_key: vec![],
+            adaptor_public_key: adaptor_public_key.clone(),
             signing_scheme: SigningScheme::Unspecified.into(),
             subuser_shares: vec![],
+            adaptor_v2,
         }
     }
 
@@ -984,6 +1010,66 @@ mod tests {
         let req = build_legacy_aggregate_request(&keys, message);
         let resp = aggregate_frost(&req).unwrap();
         verify_legacy_signature(&keys, message, &resp.signature);
+    }
+
+    #[test]
+    fn test_adaptor_v2_flag_is_honored_by_sign_and_aggregate() {
+        let keys = generate_legacy_keys(5, 3);
+        let message = b"adaptor v2 single aggregate";
+        let mut rng = thread_rng();
+        let adaptor_key = frost_secp256k1_tr::SigningKey::new(&mut rng);
+        let adaptor_vk = VerifyingKey::from(&adaptor_key);
+        let req = build_legacy_aggregate_request_with(
+            &keys,
+            message,
+            adaptor_vk.serialize().unwrap().to_vec(),
+            true,
+        );
+        let resp =
+            aggregate_frost(&req).expect("v2 adaptor signing and aggregation should succeed");
+
+        // The version flag must change the FROST signing package, not be a
+        // no-op: v1 and v2 binding factors differ when an adaptor is set.
+        let commitments = frost_signing_commiement_map_from_proto(&req.commitments)
+            .expect("test commitments should parse");
+        let pkg_v1 = frost_build_signin_package(
+            commitments.clone(),
+            message,
+            None,
+            &req.adaptor_public_key,
+            false,
+        );
+        let pkg_v2 =
+            frost_build_signin_package(commitments, message, None, &req.adaptor_public_key, true);
+        assert_ne!(pkg_v1, pkg_v2, "adaptor v2 must alter the signing package");
+
+        // Complete the pre-signature with the adaptor secret and verify it.
+        let bytes = resp.signature;
+        let z: [u8; 32] = bytes[32..].try_into().expect("signature z length");
+        let z = k256::Scalar::from_repr(z.into()).expect("z scalar");
+        let secret_bytes: [u8; 32] = adaptor_key
+            .serialize()
+            .try_into()
+            .expect("adaptor secret length");
+        let secret = k256::Scalar::from_repr(secret_bytes.into()).expect("adaptor scalar");
+        let merkle_root = vec![];
+        let mut all_shares = BTreeMap::new();
+        for (id, kp) in &keys.se_key_packages {
+            all_shares.insert(*id, *kp.verifying_share());
+        }
+        let combined_pkg = PublicKeyPackage::new(all_shares, keys.combined_vk, None);
+        let tweaked_pkg = combined_pkg.tweak(Some(&merkle_root));
+        let verifying_key = tweaked_pkg.verifying_key();
+        let completions = [z + secret, z - secret]
+            .into_iter()
+            .filter(|completed| {
+                let mut completed_bytes = bytes.clone();
+                completed_bytes[32..].copy_from_slice(&completed.to_bytes());
+                let signature = frost_secp256k1_tr::Signature::deserialize(&completed_bytes);
+                signature.is_ok_and(|sig| verifying_key.verify(message, &sig).is_ok())
+            })
+            .count();
+        assert_eq!(completions, 1, "completed adaptor signature must verify");
     }
 
     /// The SE group of a [`LegacyKeys`] plus the SAME user key split t-of-n
@@ -1069,6 +1155,7 @@ mod tests {
             adaptor_public_key: vec![],
             signing_scheme: SigningScheme::MpcUserGroup.into(),
             subuser_commitments: subuser_proto_commitments.to_vec(),
+            adaptor_v2: false,
         };
         let resp = sign_frost(&SignFrostRequest {
             signing_jobs: vec![job],
@@ -1159,6 +1246,7 @@ mod tests {
                 adaptor_public_key: vec![],
                 signing_scheme: SigningScheme::MpcUserGroup.into(),
                 subuser_commitments: subuser_proto_commitments.clone(),
+                adaptor_v2: false,
             };
             let resp = sign_frost(&SignFrostRequest {
                 signing_jobs: vec![job],
@@ -1205,6 +1293,7 @@ mod tests {
             adaptor_public_key: vec![],
             signing_scheme: SigningScheme::MpcUserGroup.into(),
             subuser_shares: subuser_share_protos,
+            adaptor_v2: false,
         }
     }
 
@@ -1273,6 +1362,7 @@ mod tests {
             adaptor_public_key: vec![],
             signing_scheme: SigningScheme::MpcUserGroup.into(),
             subuser_commitments: vec![],
+            adaptor_v2: false,
         };
         let err = sign_frost(&SignFrostRequest {
             signing_jobs: vec![job],
@@ -1309,6 +1399,7 @@ mod tests {
                     commitment: s.commitment.clone(),
                 })
                 .collect(),
+            adaptor_v2: false,
         };
         let err = sign_frost(&SignFrostRequest {
             signing_jobs: vec![job],
@@ -1471,6 +1562,7 @@ mod tests {
             adaptor_public_key: vec![],
             signing_scheme: SigningScheme::MpcUserGroup.into(),
             subuser_commitments,
+            adaptor_v2: false,
         };
         let err = sign_frost(&SignFrostRequest {
             signing_jobs: vec![job],
@@ -1496,6 +1588,7 @@ mod tests {
             adaptor_public_key: vec![2; 33],
             signing_scheme: SigningScheme::MpcUserGroup.into(),
             subuser_commitments: vec![],
+            adaptor_v2: false,
         };
         let err = sign_frost(&SignFrostRequest {
             signing_jobs: vec![job],
@@ -1546,6 +1639,7 @@ mod tests {
             adaptor_public_key: vec![],
             signing_scheme: 99,
             subuser_commitments: vec![],
+            adaptor_v2: false,
         };
         let err = sign_frost(&SignFrostRequest {
             signing_jobs: vec![job],

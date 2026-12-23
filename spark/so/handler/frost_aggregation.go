@@ -218,6 +218,7 @@ func (b *frostAggregationBatch) addJob(
 		UserPublicKey:      leaf.OwnerSigningPubkey.Serialize(),
 		UserSignatureShare: userSignatureShare,
 		AdaptorPublicKey:   adaptorPublicKeyBytes,
+		AdaptorV2:          job.AdaptorV2,
 	}
 
 	b.recordSigningResult(jobKey, job, keyPackage, shares, publicShares)
@@ -296,6 +297,7 @@ func (b *frostAggregationBatch) addSigningResultJob(
 	verifyingKey keys.Public,
 	userPublicKey keys.Public,
 	adaptorPublicKey keys.Public,
+	adaptorV2 bool,
 ) error {
 	return b.addRequest(jobKey, &pbfrost.AggregateFrostRequest{
 		Message:            signingResult.Message.Serialize(),
@@ -307,6 +309,7 @@ func (b *frostAggregationBatch) addSigningResultJob(
 		UserPublicKey:      userPublicKey.Serialize(),
 		UserSignatureShare: userJob.GetUserSignature(),
 		AdaptorPublicKey:   adaptorPublicKey.Serialize(),
+		AdaptorV2:          adaptorV2,
 	})
 }
 

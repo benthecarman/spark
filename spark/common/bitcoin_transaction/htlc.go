@@ -112,6 +112,12 @@ func CreateLightningHTLCTaprootAddressWithSequence(network btcnetwork.Network, h
 
 func CreateHashLockScript(hash []byte, destinationPubkey keys.Public) (script []byte, err error) {
 	builder := txscript.NewScriptBuilder()
+	// BOLT 3 fixes the preimage at 32 bytes; without this check a preimage of any
+	// length could settle an on-chain HTLC. The SDK enforces it too and operators
+	// rebuild HTLC refunds byte-for-byte against the client package.
+	builder.AddOp(txscript.OP_SIZE)
+	builder.AddInt64(32)
+	builder.AddOp(txscript.OP_EQUALVERIFY)
 	builder.AddOp(txscript.OP_SHA256)
 	builder.AddData(hash)
 	builder.AddOp(txscript.OP_EQUALVERIFY)

@@ -82,6 +82,7 @@ pub fn sign_frost(
         adaptor_public_key: adaptor_public_key.unwrap_or_default(),
         signing_scheme: proto::frost::SigningScheme::SingleUser.into(),
         subuser_commitments: vec![],
+        adaptor_v2: false,
     };
 
     let request = proto::frost::SignFrostRequest {
@@ -125,6 +126,7 @@ pub fn aggregate_frost(
         adaptor_public_key: adaptor_public_key.unwrap_or_default(),
         signing_scheme: proto::frost::SigningScheme::SingleUser.into(),
         subuser_shares: vec![],
+        adaptor_v2: false,
     };
 
     let response = signing::aggregate_frost(&request).map_err(|e| e.to_string())?;

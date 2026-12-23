@@ -96,7 +96,7 @@ func (h *SwapCounterTransferFlowHandler) Prepare(ctx context.Context, op proto.M
 		return nil, fmt.Errorf("unable to fence primary transfer for counter transfer %s: %w", parsed.transferID, err)
 	}
 
-	return signSwapRefundsRound2(ctx, h.config, parsed.transferID, parsed.pkg, leafMap, parsed.adaptorPubKey)
+	return signSwapRefundsRound2(ctx, h.config, parsed.transferID, parsed.pkg, leafMap, parsed.adaptorPubKey, parsed.adaptorV2)
 }
 
 // ValidateDecisionAgainstPrepare implements consensus.PrepareBoundFlowHandler:

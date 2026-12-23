@@ -565,6 +565,12 @@ func TestRetryFingerprintBindsSigningJobInputs(t *testing.T) {
 			},
 		},
 		{
+			name: "adaptor v2",
+			mutate: func(job *pb.SigningJob) {
+				job.AdaptorV2 = true
+			},
+		},
+		{
 			name: "user commitment",
 			mutate: func(job *pb.SigningJob) {
 				job.UserCommitments.Binding = []byte("other-user-binding")

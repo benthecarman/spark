@@ -5,21 +5,800 @@
 // source: spark_ssp_internal.proto
 
 /* eslint-disable */
+import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import type { CallContext, CallOptions } from "nice-grpc-common";
 import {
   CreateTreeRequest,
   CreateTreeResponse,
+  DepositAddressQueryResult,
+  HashVariant,
+  hashVariantFromJSON,
+  hashVariantToJSON,
   PrepareTreeAddressRequest,
   PrepareTreeAddressResponse,
+  QueryNodesRequest,
+  QueryNodesResponse,
+  QueryStaticDepositAddressesRequest,
+  QueryStaticDepositAddressesResponse,
+  SigningJob,
+  SigningResult,
+  StartTransferRequest,
+  Transfer,
+  UTXO,
 } from "./spark.js";
 
 export const protobufPackage = "spark_ssp_internal";
+
+/**
+ * Confirmed fixed-amount deposits. The operator commits the transfer and UTXO
+ * claim together; the SSP aggregates its deposit-key share after this reply.
+ */
+export interface StaticDepositSwapRequest {
+  onChainUtxo: UTXO | undefined;
+  sspSignature: Uint8Array;
+  userSignature: Uint8Array;
+  transfer: StartTransferRequest | undefined;
+  spendTxSigningJob: SigningJob | undefined;
+  hashVariant: HashVariant;
+  confirmationThreshold?: number | undefined;
+}
+
+export interface StaticDepositSwapResponse {
+  transfer: Transfer | undefined;
+  spendTxSigningResult: SigningResult | undefined;
+  depositAddress: DepositAddressQueryResult | undefined;
+}
+
+/** Advance the entire credit now. Secondary credits are not part of this API. */
+export interface ReserveInstantDepositRequest {
+  onChainUtxo: UTXO | undefined;
+  sspSignature: Uint8Array;
+  userSignature: Uint8Array;
+  transfer: StartTransferRequest | undefined;
+  destinationAddress: string;
+  valueSats: number;
+  creditAmountSats: number;
+}
+
+export interface ReserveInstantDepositResponse {
+  transfer: Transfer | undefined;
+}
+
+export interface RecoverInstantDepositRequest {
+  onChainUtxo: UTXO | undefined;
+  spendTxSigningJob: SigningJob | undefined;
+  transferId: string;
+}
+
+/** Coordinator checkpoint. A retry must use the same transaction and nonce. */
+export interface InstantRecoveryCheckpoint {
+  request: RecoverInstantDepositRequest | undefined;
+  signingResult: SigningResult | undefined;
+}
+
+function createBaseStaticDepositSwapRequest(): StaticDepositSwapRequest {
+  return {
+    onChainUtxo: undefined,
+    sspSignature: new Uint8Array(0),
+    userSignature: new Uint8Array(0),
+    transfer: undefined,
+    spendTxSigningJob: undefined,
+    hashVariant: 0,
+    confirmationThreshold: undefined,
+  };
+}
+
+export const StaticDepositSwapRequest: MessageFns<StaticDepositSwapRequest> = {
+  encode(message: StaticDepositSwapRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.onChainUtxo !== undefined) {
+      UTXO.encode(message.onChainUtxo, writer.uint32(10).fork()).join();
+    }
+    if (message.sspSignature.length !== 0) {
+      writer.uint32(18).bytes(message.sspSignature);
+    }
+    if (message.userSignature.length !== 0) {
+      writer.uint32(26).bytes(message.userSignature);
+    }
+    if (message.transfer !== undefined) {
+      StartTransferRequest.encode(message.transfer, writer.uint32(34).fork()).join();
+    }
+    if (message.spendTxSigningJob !== undefined) {
+      SigningJob.encode(message.spendTxSigningJob, writer.uint32(42).fork()).join();
+    }
+    if (message.hashVariant !== 0) {
+      writer.uint32(48).int32(message.hashVariant);
+    }
+    if (message.confirmationThreshold !== undefined) {
+      writer.uint32(56).uint32(message.confirmationThreshold);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): StaticDepositSwapRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseStaticDepositSwapRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.onChainUtxo = UTXO.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.sspSignature = reader.bytes();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.userSignature = reader.bytes();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.transfer = StartTransferRequest.decode(reader, reader.uint32());
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.spendTxSigningJob = SigningJob.decode(reader, reader.uint32());
+          continue;
+        }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.hashVariant = reader.int32() as any;
+          continue;
+        }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.confirmationThreshold = reader.uint32();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): StaticDepositSwapRequest {
+    return {
+      onChainUtxo: isSet(object.onChainUtxo) ? UTXO.fromJSON(object.onChainUtxo) : undefined,
+      sspSignature: isSet(object.sspSignature) ? bytesFromBase64(object.sspSignature) : new Uint8Array(0),
+      userSignature: isSet(object.userSignature) ? bytesFromBase64(object.userSignature) : new Uint8Array(0),
+      transfer: isSet(object.transfer) ? StartTransferRequest.fromJSON(object.transfer) : undefined,
+      spendTxSigningJob: isSet(object.spendTxSigningJob) ? SigningJob.fromJSON(object.spendTxSigningJob) : undefined,
+      hashVariant: isSet(object.hashVariant) ? hashVariantFromJSON(object.hashVariant) : 0,
+      confirmationThreshold: isSet(object.confirmationThreshold)
+        ? globalThis.Number(object.confirmationThreshold)
+        : undefined,
+    };
+  },
+
+  toJSON(message: StaticDepositSwapRequest): unknown {
+    const obj: any = {};
+    if (message.onChainUtxo !== undefined) {
+      obj.onChainUtxo = UTXO.toJSON(message.onChainUtxo);
+    }
+    if (message.sspSignature.length !== 0) {
+      obj.sspSignature = base64FromBytes(message.sspSignature);
+    }
+    if (message.userSignature.length !== 0) {
+      obj.userSignature = base64FromBytes(message.userSignature);
+    }
+    if (message.transfer !== undefined) {
+      obj.transfer = StartTransferRequest.toJSON(message.transfer);
+    }
+    if (message.spendTxSigningJob !== undefined) {
+      obj.spendTxSigningJob = SigningJob.toJSON(message.spendTxSigningJob);
+    }
+    if (message.hashVariant !== 0) {
+      obj.hashVariant = hashVariantToJSON(message.hashVariant);
+    }
+    if (message.confirmationThreshold !== undefined) {
+      obj.confirmationThreshold = Math.round(message.confirmationThreshold);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<StaticDepositSwapRequest>): StaticDepositSwapRequest {
+    return StaticDepositSwapRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<StaticDepositSwapRequest>): StaticDepositSwapRequest {
+    const message = createBaseStaticDepositSwapRequest();
+    message.onChainUtxo = (object.onChainUtxo !== undefined && object.onChainUtxo !== null)
+      ? UTXO.fromPartial(object.onChainUtxo)
+      : undefined;
+    message.sspSignature = object.sspSignature ?? new Uint8Array(0);
+    message.userSignature = object.userSignature ?? new Uint8Array(0);
+    message.transfer = (object.transfer !== undefined && object.transfer !== null)
+      ? StartTransferRequest.fromPartial(object.transfer)
+      : undefined;
+    message.spendTxSigningJob = (object.spendTxSigningJob !== undefined && object.spendTxSigningJob !== null)
+      ? SigningJob.fromPartial(object.spendTxSigningJob)
+      : undefined;
+    message.hashVariant = object.hashVariant ?? 0;
+    message.confirmationThreshold = object.confirmationThreshold ?? undefined;
+    return message;
+  },
+};
+
+function createBaseStaticDepositSwapResponse(): StaticDepositSwapResponse {
+  return { transfer: undefined, spendTxSigningResult: undefined, depositAddress: undefined };
+}
+
+export const StaticDepositSwapResponse: MessageFns<StaticDepositSwapResponse> = {
+  encode(message: StaticDepositSwapResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.transfer !== undefined) {
+      Transfer.encode(message.transfer, writer.uint32(10).fork()).join();
+    }
+    if (message.spendTxSigningResult !== undefined) {
+      SigningResult.encode(message.spendTxSigningResult, writer.uint32(18).fork()).join();
+    }
+    if (message.depositAddress !== undefined) {
+      DepositAddressQueryResult.encode(message.depositAddress, writer.uint32(26).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): StaticDepositSwapResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseStaticDepositSwapResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.transfer = Transfer.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.spendTxSigningResult = SigningResult.decode(reader, reader.uint32());
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.depositAddress = DepositAddressQueryResult.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): StaticDepositSwapResponse {
+    return {
+      transfer: isSet(object.transfer) ? Transfer.fromJSON(object.transfer) : undefined,
+      spendTxSigningResult: isSet(object.spendTxSigningResult)
+        ? SigningResult.fromJSON(object.spendTxSigningResult)
+        : undefined,
+      depositAddress: isSet(object.depositAddress)
+        ? DepositAddressQueryResult.fromJSON(object.depositAddress)
+        : undefined,
+    };
+  },
+
+  toJSON(message: StaticDepositSwapResponse): unknown {
+    const obj: any = {};
+    if (message.transfer !== undefined) {
+      obj.transfer = Transfer.toJSON(message.transfer);
+    }
+    if (message.spendTxSigningResult !== undefined) {
+      obj.spendTxSigningResult = SigningResult.toJSON(message.spendTxSigningResult);
+    }
+    if (message.depositAddress !== undefined) {
+      obj.depositAddress = DepositAddressQueryResult.toJSON(message.depositAddress);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<StaticDepositSwapResponse>): StaticDepositSwapResponse {
+    return StaticDepositSwapResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<StaticDepositSwapResponse>): StaticDepositSwapResponse {
+    const message = createBaseStaticDepositSwapResponse();
+    message.transfer = (object.transfer !== undefined && object.transfer !== null)
+      ? Transfer.fromPartial(object.transfer)
+      : undefined;
+    message.spendTxSigningResult = (object.spendTxSigningResult !== undefined && object.spendTxSigningResult !== null)
+      ? SigningResult.fromPartial(object.spendTxSigningResult)
+      : undefined;
+    message.depositAddress = (object.depositAddress !== undefined && object.depositAddress !== null)
+      ? DepositAddressQueryResult.fromPartial(object.depositAddress)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseReserveInstantDepositRequest(): ReserveInstantDepositRequest {
+  return {
+    onChainUtxo: undefined,
+    sspSignature: new Uint8Array(0),
+    userSignature: new Uint8Array(0),
+    transfer: undefined,
+    destinationAddress: "",
+    valueSats: 0,
+    creditAmountSats: 0,
+  };
+}
+
+export const ReserveInstantDepositRequest: MessageFns<ReserveInstantDepositRequest> = {
+  encode(message: ReserveInstantDepositRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.onChainUtxo !== undefined) {
+      UTXO.encode(message.onChainUtxo, writer.uint32(10).fork()).join();
+    }
+    if (message.sspSignature.length !== 0) {
+      writer.uint32(18).bytes(message.sspSignature);
+    }
+    if (message.userSignature.length !== 0) {
+      writer.uint32(26).bytes(message.userSignature);
+    }
+    if (message.transfer !== undefined) {
+      StartTransferRequest.encode(message.transfer, writer.uint32(34).fork()).join();
+    }
+    if (message.destinationAddress !== "") {
+      writer.uint32(42).string(message.destinationAddress);
+    }
+    if (message.valueSats !== 0) {
+      writer.uint32(48).int64(message.valueSats);
+    }
+    if (message.creditAmountSats !== 0) {
+      writer.uint32(56).int64(message.creditAmountSats);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ReserveInstantDepositRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseReserveInstantDepositRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.onChainUtxo = UTXO.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.sspSignature = reader.bytes();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.userSignature = reader.bytes();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.transfer = StartTransferRequest.decode(reader, reader.uint32());
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.destinationAddress = reader.string();
+          continue;
+        }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.valueSats = longToNumber(reader.int64());
+          continue;
+        }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.creditAmountSats = longToNumber(reader.int64());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ReserveInstantDepositRequest {
+    return {
+      onChainUtxo: isSet(object.onChainUtxo) ? UTXO.fromJSON(object.onChainUtxo) : undefined,
+      sspSignature: isSet(object.sspSignature) ? bytesFromBase64(object.sspSignature) : new Uint8Array(0),
+      userSignature: isSet(object.userSignature) ? bytesFromBase64(object.userSignature) : new Uint8Array(0),
+      transfer: isSet(object.transfer) ? StartTransferRequest.fromJSON(object.transfer) : undefined,
+      destinationAddress: isSet(object.destinationAddress) ? globalThis.String(object.destinationAddress) : "",
+      valueSats: isSet(object.valueSats) ? globalThis.Number(object.valueSats) : 0,
+      creditAmountSats: isSet(object.creditAmountSats) ? globalThis.Number(object.creditAmountSats) : 0,
+    };
+  },
+
+  toJSON(message: ReserveInstantDepositRequest): unknown {
+    const obj: any = {};
+    if (message.onChainUtxo !== undefined) {
+      obj.onChainUtxo = UTXO.toJSON(message.onChainUtxo);
+    }
+    if (message.sspSignature.length !== 0) {
+      obj.sspSignature = base64FromBytes(message.sspSignature);
+    }
+    if (message.userSignature.length !== 0) {
+      obj.userSignature = base64FromBytes(message.userSignature);
+    }
+    if (message.transfer !== undefined) {
+      obj.transfer = StartTransferRequest.toJSON(message.transfer);
+    }
+    if (message.destinationAddress !== "") {
+      obj.destinationAddress = message.destinationAddress;
+    }
+    if (message.valueSats !== 0) {
+      obj.valueSats = Math.round(message.valueSats);
+    }
+    if (message.creditAmountSats !== 0) {
+      obj.creditAmountSats = Math.round(message.creditAmountSats);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ReserveInstantDepositRequest>): ReserveInstantDepositRequest {
+    return ReserveInstantDepositRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ReserveInstantDepositRequest>): ReserveInstantDepositRequest {
+    const message = createBaseReserveInstantDepositRequest();
+    message.onChainUtxo = (object.onChainUtxo !== undefined && object.onChainUtxo !== null)
+      ? UTXO.fromPartial(object.onChainUtxo)
+      : undefined;
+    message.sspSignature = object.sspSignature ?? new Uint8Array(0);
+    message.userSignature = object.userSignature ?? new Uint8Array(0);
+    message.transfer = (object.transfer !== undefined && object.transfer !== null)
+      ? StartTransferRequest.fromPartial(object.transfer)
+      : undefined;
+    message.destinationAddress = object.destinationAddress ?? "";
+    message.valueSats = object.valueSats ?? 0;
+    message.creditAmountSats = object.creditAmountSats ?? 0;
+    return message;
+  },
+};
+
+function createBaseReserveInstantDepositResponse(): ReserveInstantDepositResponse {
+  return { transfer: undefined };
+}
+
+export const ReserveInstantDepositResponse: MessageFns<ReserveInstantDepositResponse> = {
+  encode(message: ReserveInstantDepositResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.transfer !== undefined) {
+      Transfer.encode(message.transfer, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ReserveInstantDepositResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseReserveInstantDepositResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.transfer = Transfer.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ReserveInstantDepositResponse {
+    return { transfer: isSet(object.transfer) ? Transfer.fromJSON(object.transfer) : undefined };
+  },
+
+  toJSON(message: ReserveInstantDepositResponse): unknown {
+    const obj: any = {};
+    if (message.transfer !== undefined) {
+      obj.transfer = Transfer.toJSON(message.transfer);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ReserveInstantDepositResponse>): ReserveInstantDepositResponse {
+    return ReserveInstantDepositResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ReserveInstantDepositResponse>): ReserveInstantDepositResponse {
+    const message = createBaseReserveInstantDepositResponse();
+    message.transfer = (object.transfer !== undefined && object.transfer !== null)
+      ? Transfer.fromPartial(object.transfer)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseRecoverInstantDepositRequest(): RecoverInstantDepositRequest {
+  return { onChainUtxo: undefined, spendTxSigningJob: undefined, transferId: "" };
+}
+
+export const RecoverInstantDepositRequest: MessageFns<RecoverInstantDepositRequest> = {
+  encode(message: RecoverInstantDepositRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.onChainUtxo !== undefined) {
+      UTXO.encode(message.onChainUtxo, writer.uint32(10).fork()).join();
+    }
+    if (message.spendTxSigningJob !== undefined) {
+      SigningJob.encode(message.spendTxSigningJob, writer.uint32(18).fork()).join();
+    }
+    if (message.transferId !== "") {
+      writer.uint32(26).string(message.transferId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): RecoverInstantDepositRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseRecoverInstantDepositRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.onChainUtxo = UTXO.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.spendTxSigningJob = SigningJob.decode(reader, reader.uint32());
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.transferId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): RecoverInstantDepositRequest {
+    return {
+      onChainUtxo: isSet(object.onChainUtxo) ? UTXO.fromJSON(object.onChainUtxo) : undefined,
+      spendTxSigningJob: isSet(object.spendTxSigningJob) ? SigningJob.fromJSON(object.spendTxSigningJob) : undefined,
+      transferId: isSet(object.transferId) ? globalThis.String(object.transferId) : "",
+    };
+  },
+
+  toJSON(message: RecoverInstantDepositRequest): unknown {
+    const obj: any = {};
+    if (message.onChainUtxo !== undefined) {
+      obj.onChainUtxo = UTXO.toJSON(message.onChainUtxo);
+    }
+    if (message.spendTxSigningJob !== undefined) {
+      obj.spendTxSigningJob = SigningJob.toJSON(message.spendTxSigningJob);
+    }
+    if (message.transferId !== "") {
+      obj.transferId = message.transferId;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<RecoverInstantDepositRequest>): RecoverInstantDepositRequest {
+    return RecoverInstantDepositRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<RecoverInstantDepositRequest>): RecoverInstantDepositRequest {
+    const message = createBaseRecoverInstantDepositRequest();
+    message.onChainUtxo = (object.onChainUtxo !== undefined && object.onChainUtxo !== null)
+      ? UTXO.fromPartial(object.onChainUtxo)
+      : undefined;
+    message.spendTxSigningJob = (object.spendTxSigningJob !== undefined && object.spendTxSigningJob !== null)
+      ? SigningJob.fromPartial(object.spendTxSigningJob)
+      : undefined;
+    message.transferId = object.transferId ?? "";
+    return message;
+  },
+};
+
+function createBaseInstantRecoveryCheckpoint(): InstantRecoveryCheckpoint {
+  return { request: undefined, signingResult: undefined };
+}
+
+export const InstantRecoveryCheckpoint: MessageFns<InstantRecoveryCheckpoint> = {
+  encode(message: InstantRecoveryCheckpoint, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.request !== undefined) {
+      RecoverInstantDepositRequest.encode(message.request, writer.uint32(10).fork()).join();
+    }
+    if (message.signingResult !== undefined) {
+      SigningResult.encode(message.signingResult, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): InstantRecoveryCheckpoint {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseInstantRecoveryCheckpoint();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.request = RecoverInstantDepositRequest.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.signingResult = SigningResult.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): InstantRecoveryCheckpoint {
+    return {
+      request: isSet(object.request) ? RecoverInstantDepositRequest.fromJSON(object.request) : undefined,
+      signingResult: isSet(object.signingResult) ? SigningResult.fromJSON(object.signingResult) : undefined,
+    };
+  },
+
+  toJSON(message: InstantRecoveryCheckpoint): unknown {
+    const obj: any = {};
+    if (message.request !== undefined) {
+      obj.request = RecoverInstantDepositRequest.toJSON(message.request);
+    }
+    if (message.signingResult !== undefined) {
+      obj.signingResult = SigningResult.toJSON(message.signingResult);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<InstantRecoveryCheckpoint>): InstantRecoveryCheckpoint {
+    return InstantRecoveryCheckpoint.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<InstantRecoveryCheckpoint>): InstantRecoveryCheckpoint {
+    const message = createBaseInstantRecoveryCheckpoint();
+    message.request = (object.request !== undefined && object.request !== null)
+      ? RecoverInstantDepositRequest.fromPartial(object.request)
+      : undefined;
+    message.signingResult = (object.signingResult !== undefined && object.signingResult !== null)
+      ? SigningResult.fromPartial(object.signingResult)
+      : undefined;
+    return message;
+  },
+};
 
 export type SparkSspInternalServiceDefinition = typeof SparkSspInternalServiceDefinition;
 export const SparkSspInternalServiceDefinition = {
   name: "SparkSspInternalService",
   fullName: "spark_ssp_internal.SparkSspInternalService",
   methods: {
+    query_static_deposit_addresses: {
+      name: "query_static_deposit_addresses",
+      requestType: QueryStaticDepositAddressesRequest,
+      requestStream: false,
+      responseType: QueryStaticDepositAddressesResponse,
+      responseStream: false,
+      options: {},
+    },
+    initiate_static_deposit_swap: {
+      name: "initiate_static_deposit_swap",
+      requestType: StaticDepositSwapRequest,
+      requestStream: false,
+      responseType: StaticDepositSwapResponse,
+      responseStream: false,
+      options: {},
+    },
+    reserve_instant_deposit: {
+      name: "reserve_instant_deposit",
+      requestType: ReserveInstantDepositRequest,
+      requestStream: false,
+      responseType: ReserveInstantDepositResponse,
+      responseStream: false,
+      options: {},
+    },
+    recover_instant_deposit: {
+      name: "recover_instant_deposit",
+      requestType: RecoverInstantDepositRequest,
+      requestStream: false,
+      responseType: StaticDepositSwapResponse,
+      responseStream: false,
+      options: {},
+    },
+    query_nodes: {
+      name: "query_nodes",
+      requestType: QueryNodesRequest,
+      requestStream: false,
+      responseType: QueryNodesResponse,
+      responseStream: false,
+      options: {},
+    },
     prepare_tree_address: {
       name: "prepare_tree_address",
       requestType: PrepareTreeAddressRequest,
@@ -40,6 +819,26 @@ export const SparkSspInternalServiceDefinition = {
 } as const;
 
 export interface SparkSspInternalServiceImplementation<CallContextExt = {}> {
+  query_static_deposit_addresses(
+    request: QueryStaticDepositAddressesRequest,
+    context: CallContext & CallContextExt,
+  ): Promise<DeepPartial<QueryStaticDepositAddressesResponse>>;
+  initiate_static_deposit_swap(
+    request: StaticDepositSwapRequest,
+    context: CallContext & CallContextExt,
+  ): Promise<DeepPartial<StaticDepositSwapResponse>>;
+  reserve_instant_deposit(
+    request: ReserveInstantDepositRequest,
+    context: CallContext & CallContextExt,
+  ): Promise<DeepPartial<ReserveInstantDepositResponse>>;
+  recover_instant_deposit(
+    request: RecoverInstantDepositRequest,
+    context: CallContext & CallContextExt,
+  ): Promise<DeepPartial<StaticDepositSwapResponse>>;
+  query_nodes(
+    request: QueryNodesRequest,
+    context: CallContext & CallContextExt,
+  ): Promise<DeepPartial<QueryNodesResponse>>;
   prepare_tree_address(
     request: PrepareTreeAddressRequest,
     context: CallContext & CallContextExt,
@@ -51,6 +850,26 @@ export interface SparkSspInternalServiceImplementation<CallContextExt = {}> {
 }
 
 export interface SparkSspInternalServiceClient<CallOptionsExt = {}> {
+  query_static_deposit_addresses(
+    request: DeepPartial<QueryStaticDepositAddressesRequest>,
+    options?: CallOptions & CallOptionsExt,
+  ): Promise<QueryStaticDepositAddressesResponse>;
+  initiate_static_deposit_swap(
+    request: DeepPartial<StaticDepositSwapRequest>,
+    options?: CallOptions & CallOptionsExt,
+  ): Promise<StaticDepositSwapResponse>;
+  reserve_instant_deposit(
+    request: DeepPartial<ReserveInstantDepositRequest>,
+    options?: CallOptions & CallOptionsExt,
+  ): Promise<ReserveInstantDepositResponse>;
+  recover_instant_deposit(
+    request: DeepPartial<RecoverInstantDepositRequest>,
+    options?: CallOptions & CallOptionsExt,
+  ): Promise<StaticDepositSwapResponse>;
+  query_nodes(
+    request: DeepPartial<QueryNodesRequest>,
+    options?: CallOptions & CallOptionsExt,
+  ): Promise<QueryNodesResponse>;
   prepare_tree_address(
     request: DeepPartial<PrepareTreeAddressRequest>,
     options?: CallOptions & CallOptionsExt,
@@ -61,6 +880,31 @@ export interface SparkSspInternalServiceClient<CallOptionsExt = {}> {
   ): Promise<CreateTreeResponse>;
 }
 
+function bytesFromBase64(b64: string): Uint8Array {
+  if ((globalThis as any).Buffer) {
+    return Uint8Array.from(globalThis.Buffer.from(b64, "base64"));
+  } else {
+    const bin = globalThis.atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; ++i) {
+      arr[i] = bin.charCodeAt(i);
+    }
+    return arr;
+  }
+}
+
+function base64FromBytes(arr: Uint8Array): string {
+  if ((globalThis as any).Buffer) {
+    return globalThis.Buffer.from(arr).toString("base64");
+  } else {
+    const bin: string[] = [];
+    arr.forEach((byte) => {
+      bin.push(globalThis.String.fromCharCode(byte));
+    });
+    return globalThis.btoa(bin.join(""));
+  }
+}
+
 type Builtin = Date | Function | Uint8Array | string | number | boolean | undefined;
 
 export type DeepPartial<T> = T extends Builtin ? T
@@ -69,3 +913,27 @@ export type DeepPartial<T> = T extends Builtin ? T
   : T extends { $case: string } ? { [K in keyof Omit<T, "$case">]?: DeepPartial<T[K]> } & { $case: T["$case"] }
   : T extends {} ? { [K in keyof T]?: DeepPartial<T[K]> }
   : Partial<T>;
+
+function longToNumber(int64: { toString(): string }): number {
+  const num = globalThis.Number(int64.toString());
+  if (num > globalThis.Number.MAX_SAFE_INTEGER) {
+    throw new globalThis.Error("Value is larger than Number.MAX_SAFE_INTEGER");
+  }
+  if (num < globalThis.Number.MIN_SAFE_INTEGER) {
+    throw new globalThis.Error("Value is smaller than Number.MIN_SAFE_INTEGER");
+  }
+  return num;
+}
+
+function isSet(value: any): boolean {
+  return value !== null && value !== undefined;
+}
+
+export interface MessageFns<T> {
+  encode(message: T, writer?: BinaryWriter): BinaryWriter;
+  decode(input: BinaryReader | Uint8Array, length?: number): T;
+  fromJSON(object: any): T;
+  toJSON(message: T): unknown;
+  create(base?: DeepPartial<T>): T;
+  fromPartial(object: DeepPartial<T>): T;
+}

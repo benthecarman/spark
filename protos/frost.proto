@@ -266,6 +266,10 @@ message FrostSigningJob {
     // share then binds both groups' commitments. Adaptor signatures are not
     // supported in this scheme.
     repeated SubUserCommitment subuser_commitments = 10;
+
+    // Version 2 adaptor signing, whose FROST binding factors include the
+    // adaptor point. Every signer and the aggregator must use the same version.
+    bool adaptor_v2 = 11;
 }
 
 /*
@@ -335,6 +339,10 @@ message AggregateFrostRequest {
     // verification, without per-position blame. Adaptor signatures are not
     // supported in this scheme.
     repeated SubUserSignatureShare subuser_shares = 11;
+
+    // Version 2 adaptor signing, whose FROST binding factors include the
+    // adaptor point. Must match the version used when the shares were signed.
+    bool adaptor_v2 = 12;
 }
 
 /*

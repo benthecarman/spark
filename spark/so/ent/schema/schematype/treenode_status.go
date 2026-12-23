@@ -60,6 +60,10 @@ const (
 	// transaction in the tree can ever reach the chain. Written by the
 	// retire_abandoned_pending_trees task. Terminal.
 	TreeNodeStatusCreationAbandoned TreeNodeStatus = "CREATION_ABANDONED"
+	// TreeNodeStatusReturned is the status of a leaf whose outbound lightning
+	// send was returned. The HTLC refund signed for that transfer stays valid,
+	// so the leaf is owned but not spendable until renewed through renew_leaf.
+	TreeNodeStatusReturned TreeNodeStatus = "RETURNED"
 )
 
 // CanBecomeAvailable reports whether a tree node currently in this status is
@@ -88,7 +92,8 @@ func (s TreeNodeStatus) CanBecomeAvailable() bool {
 		TreeNodeStatusAggregateLock,
 		TreeNodeStatusInvestigation,
 		TreeNodeStatusLost,
-		TreeNodeStatusRenewLocked:
+		TreeNodeStatusRenewLocked,
+		TreeNodeStatusReturned:
 		return true
 	}
 	// Fail-safe: a TreeNodeStatus that didn't match either arm above is treated
@@ -204,7 +209,8 @@ func (s TreeNodeStatus) ShouldMarkParentExited() bool {
 		TreeNodeStatusSplitLocked,
 		TreeNodeStatusRenewLocked,
 		TreeNodeStatusInvestigation,
-		TreeNodeStatusLost:
+		TreeNodeStatusLost,
+		TreeNodeStatusReturned:
 		// SPLIT_LOCKED covers renew-created split nodes: sweeping them is what
 		// keeps them non-terminal and inside the watchtower's work set, which
 		// is the defensive sweep that parks funds beyond a previous holder's
@@ -272,6 +278,7 @@ func (TreeNodeStatus) Values() []string {
 		string(TreeNodeStatusWatchtowerExited),
 		string(TreeNodeStatusWatchtowerExitRecovered),
 		string(TreeNodeStatusCreationAbandoned),
+		string(TreeNodeStatusReturned),
 	}
 }
 
@@ -303,7 +310,8 @@ func (s TreeNodeStatus) IsTerminal() bool {
 		TreeNodeStatusLost,
 		TreeNodeStatusParentExited,
 		TreeNodeStatusRenewLocked,
-		TreeNodeStatusConsolidated:
+		TreeNodeStatusConsolidated,
+		TreeNodeStatusReturned:
 		return false
 	}
 	// A status added without classification defaults to non-terminal so it

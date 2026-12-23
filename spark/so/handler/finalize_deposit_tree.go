@@ -762,7 +762,7 @@ func aggregateDepositSignaturesWithClient(
 	jobKeys := make([]string, len(signingResults))
 	addJob := func(idx int, jobKey string, userJob userSignedSigningJob) error {
 		jobKeys[idx] = jobKey
-		return batch.addSigningResultJob(jobKey, signingResults[idx], userJob, verifyingKey, rootSigningPubKey, keys.Public{})
+		return batch.addSigningResultJob(jobKey, signingResults[idx], userJob, verifyingKey, rootSigningPubKey, keys.Public{}, false)
 	}
 
 	// Root transaction signatures (one per input)
