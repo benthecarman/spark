@@ -33,16 +33,19 @@ fn parse_x_only_pubkey(pubkey_bytes: &[u8]) -> Result<XOnlyPublicKey, String> {
     Ok(full_key.inner.x_only_public_key().0)
 }
 
-/// Create a hash lock script: OP_SHA256 <hash> OP_EQUALVERIFY <x-only-pubkey> OP_CHECKSIG
-/// Matches Go's `CreateHashLockScript`.
+/// Create a hash lock script: OP_SIZE 32 OP_EQUALVERIFY OP_SHA256 <hash> OP_EQUALVERIFY <x-only-pubkey> OP_CHECKSIG
+/// Matches Go's `CreateHashLockScript` and Breez Spark SDK 0.32's BOLT 3 check.
 ///
 /// Go test vector:
 ///   hash = "02d3bb7a73d1cbdf5193f69bfdac92143703b4e90d7e993dd5644bdda1c0bde1"
 ///   pk   = "0247997a5c32ccf934257a675c306bf6ec37019358240156628af62baad7066a83"
-///   =>     "a82002d3bb7a73d1cbdf5193f69bfdac92143703b4e90d7e993dd5644bdda1c0bde1882047997a5c32ccf934257a675c306bf6ec37019358240156628af62baad7066a83ac"
+///   =>     "82012088a82002d3bb7a73d1cbdf5193f69bfdac92143703b4e90d7e993dd5644bdda1c0bde1882047997a5c32ccf934257a675c306bf6ec37019358240156628af62baad7066a83ac"
 pub fn create_hash_lock_script(hash: &[u8; 32], pubkey: &XOnlyPublicKey) -> ScriptBuf {
     let pk_bytes = pubkey.serialize();
     bitcoin::script::Builder::new()
+        .push_opcode(bitcoin::opcodes::all::OP_SIZE)
+        .push_int(32)
+        .push_opcode(bitcoin::opcodes::all::OP_EQUALVERIFY)
         .push_opcode(bitcoin::opcodes::all::OP_SHA256)
         .push_slice(hash)
         .push_opcode(bitcoin::opcodes::all::OP_EQUALVERIFY)
@@ -380,7 +383,7 @@ mod tests {
         let xonly = parse_x_only_pubkey(&pk_bytes).unwrap();
 
         let script = create_hash_lock_script(&hash_arr, &xonly);
-        let expected = "a82002d3bb7a73d1cbdf5193f69bfdac92143703b4e90d7e993dd5644bdda1c0bde1882047997a5c32ccf934257a675c306bf6ec37019358240156628af62baad7066a83ac";
+        let expected = "82012088a82002d3bb7a73d1cbdf5193f69bfdac92143703b4e90d7e993dd5644bdda1c0bde1882047997a5c32ccf934257a675c306bf6ec37019358240156628af62baad7066a83ac";
         assert_eq!(hex::encode(script.as_bytes()), expected);
     }
 
@@ -447,7 +450,7 @@ mod tests {
 
         assert_eq!(
             addr.to_string(),
-            "bcrt1p0kdvjnm6mz6zzhnkxhhdw6gemt9cjyvmnn48evlfx7s9hn3a8dxqq7g3eg"
+            "bcrt1pfsk9gy3kmmmq2wnyk5jvy72szlnyh3t5gqh4pdkly6tn9gem3x5syhshne"
         );
     }
 
@@ -496,7 +499,7 @@ mod tests {
         .unwrap();
 
         // Go expected tx (with witness stripped for comparison)
-        let expected_with_witness_hex = "03000000000101d4b9193b8a28d4a986a15f17f5fe4e310c1d73e34865a24d04d39e37dddaccff00000000004e0700000200020000000000002251207898ca6a523e1724e99e3f6eb9bbd36eba16e6b15304921854e3c6b1174574b200000000000000000451024e7301406edf601068e37dc1222de88f2cbceaf9bcaa391683a7f393a40a68dc37d8765a7fae02793c4c3981101d6f35a9b9cd3a901c5f109f58a76ffaf8838c80670b5900000000";
+        let expected_with_witness_hex = "03000000000101d4b9193b8a28d4a986a15f17f5fe4e310c1d73e34865a24d04d39e37dddaccff00000000004e070000020002000000000000225120573d333655621b3276ee0d88da29a46479a29e74e7062db89806069cfe8bf2a100000000000000000451024e7301406edf601068e37dc1222de88f2cbceaf9bcaa391683a7f393a40a68dc37d8765a7fae02793c4c3981101d6f35a9b9cd3a901c5f109f58a76ffaf8838c80670b5900000000";
         let expected_with_witness_bytes = hex::decode(expected_with_witness_hex).unwrap();
         let expected_tx: Transaction =
             bitcoin::consensus::deserialize(&expected_with_witness_bytes).unwrap();

@@ -213,6 +213,10 @@ function createHashLockScript(
   pubkey: Uint8Array,
 ): Uint8Array {
   const result = Script.encode([
+    // BOLT 3 pins the preimage at 32 bytes; operators rebuild HTLC refunds byte-for-byte.
+    "SIZE",
+    ScriptNum().encode(32n),
+    "EQUALVERIFY",
     "SHA256",
     hash,
     "EQUALVERIFY",
