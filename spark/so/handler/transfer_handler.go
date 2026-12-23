@@ -131,9 +131,8 @@ type TransferAdaptorPublicKeys struct {
 	cpfpAdaptorPubKey           keys.Public
 	directAdaptorPubKey         keys.Public
 	directFromCpfpAdaptorPubKey keys.Public
-	cpfpAdaptorV2               bool
-	directAdaptorV2             bool
-	directFromCpfpAdaptorV2     bool
+	// Only swap v3's CPFP refund carries the adaptor point today; the version flag applies to it.
+	cpfpAdaptorV2 bool
 }
 
 // StartCounterTransferInternal is a helper function to call startTransferInternal from the SSP handler for Swap V3 counter swap initiation.

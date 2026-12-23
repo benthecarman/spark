@@ -788,7 +788,7 @@ func buildSendTransferAggregationJobs(
 		if !ok {
 			return nil, fmt.Errorf("direct leaf %s not found in leaf map", leafID)
 		}
-		signingJob, err := buildSigningJobForRefund(ctx, job, leaf, leaf.DirectTx, sendTransferJobID(transferID, leafID, "direct"), adaptorKeys.directAdaptorPubKey, adaptorKeys.directAdaptorV2)
+		signingJob, err := buildSigningJobForRefund(ctx, job, leaf, leaf.DirectTx, sendTransferJobID(transferID, leafID, "direct"), adaptorKeys.directAdaptorPubKey, false)
 		if err != nil {
 			return nil, fmt.Errorf("build direct signing job for leaf %s: %w", leafID, err)
 		}
@@ -801,7 +801,7 @@ func buildSendTransferAggregationJobs(
 		if !ok {
 			return nil, fmt.Errorf("direct-from-cpfp leaf %s not found in leaf map", leafID)
 		}
-		signingJob, err := buildSigningJobForRefund(ctx, job, leaf, leaf.RawTx, sendTransferJobID(transferID, leafID, "directFromCpfp"), adaptorKeys.directFromCpfpAdaptorPubKey, adaptorKeys.directFromCpfpAdaptorV2)
+		signingJob, err := buildSigningJobForRefund(ctx, job, leaf, leaf.RawTx, sendTransferJobID(transferID, leafID, "directFromCpfp"), adaptorKeys.directFromCpfpAdaptorPubKey, false)
 		if err != nil {
 			return nil, fmt.Errorf("build direct-from-cpfp signing job for leaf %s: %w", leafID, err)
 		}
@@ -931,7 +931,7 @@ func buildSendTransferLocalSigningJobs(
 		if !ok {
 			return nil, fmt.Errorf("direct leaf %s not found", leafID)
 		}
-		if err := addJob(job, "direct", leaf.DirectTx, adaptorKeys.directAdaptorPubKey, adaptorKeys.directAdaptorV2); err != nil {
+		if err := addJob(job, "direct", leaf.DirectTx, adaptorKeys.directAdaptorPubKey, false); err != nil {
 			return nil, fmt.Errorf("build direct signing job for leaf %s: %w", leafID, err)
 		}
 	}
@@ -941,7 +941,7 @@ func buildSendTransferLocalSigningJobs(
 		if !ok {
 			return nil, fmt.Errorf("direct-from-cpfp leaf %s not found", leafID)
 		}
-		if err := addJob(job, "directFromCpfp", leaf.RawTx, adaptorKeys.directFromCpfpAdaptorPubKey, adaptorKeys.directFromCpfpAdaptorV2); err != nil {
+		if err := addJob(job, "directFromCpfp", leaf.RawTx, adaptorKeys.directFromCpfpAdaptorPubKey, false); err != nil {
 			return nil, fmt.Errorf("build direct-from-cpfp signing job for leaf %s: %w", leafID, err)
 		}
 	}
