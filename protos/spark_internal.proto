@@ -173,6 +173,9 @@ message SigningJob {
     // The user group's round-1 commitments, positions ascending and unique.
     // Present exactly when the scheme is SIGNING_SCHEME_MPC_USER_GROUP.
     repeated frost.SubUserCommitment subuser_commitments = 9;
+
+    // Version 2 adaptor signing, whose FROST binding factors include the adaptor point.
+    bool adaptor_v2 = 10;
 }
 
 message FrostRound2Request {

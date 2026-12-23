@@ -26870,6 +26870,8 @@ func (m *AdaptorPublicKeyPackage) validate(all bool) error {
 
 	// no validation rules for DirectFromCpfpAdaptorPublicKey
 
+	// no validation rules for AdaptorV2
+
 	if len(errors) > 0 {
 		return AdaptorPublicKeyPackageMultiError(errors)
 	}

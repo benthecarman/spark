@@ -224,6 +224,7 @@ func (h *FrostSigningHandler) FrostRound2WithKeyPackages(ctx context.Context, re
 			Commitments:        job.GetCommitments(),
 			UserCommitments:    job.GetUserCommitments(),
 			AdaptorPublicKey:   job.GetAdaptorPublicKey(),
+			AdaptorV2:          job.GetAdaptorV2(),
 			SigningScheme:      job.GetSigningScheme(),
 			SubuserCommitments: job.GetSubuserCommitments(),
 		}
@@ -259,6 +260,12 @@ func retryFingerprint(job *pb.SigningJob) []byte {
 	writeBytesCollisionResistant(hashState, job.GetVerifyingKey())
 
 	writeBytesCollisionResistant(hashState, job.GetAdaptorPublicKey())
+
+	// Version 2 adaptor signing changes the binding factors. Only append the flag when set so existing
+	// version 1 nonce retry fingerprints stay byte-identical.
+	if job.GetAdaptorV2() {
+		writeBytesCollisionResistant(hashState, []byte{1})
+	}
 
 	if job.GetUserCommitments() != nil {
 		writeBytesCollisionResistant(hashState, job.GetUserCommitments().GetHiding())

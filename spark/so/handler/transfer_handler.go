@@ -131,17 +131,21 @@ type TransferAdaptorPublicKeys struct {
 	cpfpAdaptorPubKey           keys.Public
 	directAdaptorPubKey         keys.Public
 	directFromCpfpAdaptorPubKey keys.Public
+	cpfpAdaptorV2               bool
+	directAdaptorV2             bool
+	directFromCpfpAdaptorV2     bool
 }
 
 // StartCounterTransferInternal is a helper function to call startTransferInternal from the SSP handler for Swap V3 counter swap initiation.
 // Will pass adaptor pubkeys and enable key tweak for both transfers of the swap.
 func (h *TransferHandler) StartCounterTransferInternal(ctx context.Context, req *pb.StartTransferRequest, adaptorPublicKeys TransferAdaptorPublicKeys, primaryTransferId uuid.UUID) (*pb.StartTransferResponse, error) {
-	return h.startTransferInternal(ctx, req, st.TransferTypeCounterSwapV3, adaptorPublicKeys.cpfpAdaptorPubKey, adaptorPublicKeys.directAdaptorPubKey, adaptorPublicKeys.directFromCpfpAdaptorPubKey, false, &SwapV3Package{primaryTransferId: primaryTransferId})
+	return h.startTransferInternal(ctx, req, st.TransferTypeCounterSwapV3, adaptorPublicKeys.cpfpAdaptorPubKey, adaptorPublicKeys.directAdaptorPubKey, adaptorPublicKeys.directFromCpfpAdaptorPubKey, false, &SwapV3Package{primaryTransferId: primaryTransferId, adaptorV2: adaptorPublicKeys.cpfpAdaptorV2})
 }
 
 // If this package is provided then the handler should execute SwapV3 logic.
 type SwapV3Package struct {
 	primaryTransferId uuid.UUID
+	adaptorV2         bool
 }
 
 // rollbackTransferInit rolls back the current DB transaction, marks the
@@ -352,19 +356,20 @@ func (h *TransferHandler) startTransferInternal(
 		}
 	}
 
+	adaptorV2 := swapV3Package != nil && swapV3Package.adaptorV2
 	var signingResultProtos []*pb.LeafRefundTxSigningResult
 	var finalCpfpSignatureMap map[string][]byte
 	var finalDirectSignatureMap map[string][]byte
 	var finalDirectFromCpfpSignatureMap map[string][]byte
 	if req.GetTransferPackage() == nil {
-		signingResultProtos, err = signRefunds(ctx, h.config, req, leafMap, cpfpAdaptorPubKey, directAdaptorPubKey, directFromCpfpAdaptorPubKey, nil)
+		signingResultProtos, err = signRefunds(ctx, h.config, req, leafMap, cpfpAdaptorPubKey, directAdaptorPubKey, directFromCpfpAdaptorPubKey, adaptorV2, nil)
 		if err != nil {
 			return nil, fmt.Errorf("failed to sign refunds for transfer %s: %w", transferID, err)
 		}
 	} else {
 		refundSignatures, err := h.signAggregateAndUpdateRefunds(
 			ctx, transfer, req.GetTransferId(), req.GetTransferPackage(), leafMap,
-			cpfpAdaptorPubKey, directAdaptorPubKey, directFromCpfpAdaptorPubKey, nil,
+			cpfpAdaptorPubKey, directAdaptorPubKey, directFromCpfpAdaptorPubKey, adaptorV2, nil,
 		)
 		if err != nil {
 			return nil, err
@@ -542,11 +547,12 @@ func (h *TransferHandler) signAggregateAndUpdateRefunds(
 	transferPackage *pb.TransferPackage,
 	leafMap map[string]*ent.TreeNode,
 	cpfpAdaptorPubKey, directAdaptorPubKey, directFromCpfpAdaptorPubKey keys.Public,
+	cpfpAdaptorV2 bool,
 	connectorTx []byte,
 ) (*refundSigningOutput, error) {
 	cpfpResults, directResults, directFromCpfpResults, err := SignRefundsWithPregeneratedNonce(
 		ctx, h.config, transferID, transferPackage, leafMap,
-		cpfpAdaptorPubKey, directAdaptorPubKey, directFromCpfpAdaptorPubKey,
+		cpfpAdaptorPubKey, directAdaptorPubKey, directFromCpfpAdaptorPubKey, cpfpAdaptorV2,
 		connectorTx,
 	)
 	if err != nil {
@@ -555,7 +561,7 @@ func (h *TransferHandler) signAggregateAndUpdateRefunds(
 
 	finalCpfpSigMap, finalDirectSigMap, finalDirectFromCpfpSigMap, err := AggregateSignatures(
 		ctx, h.config, transferID, transferPackage,
-		cpfpAdaptorPubKey, directAdaptorPubKey, directFromCpfpAdaptorPubKey,
+		cpfpAdaptorPubKey, directAdaptorPubKey, directFromCpfpAdaptorPubKey, cpfpAdaptorV2,
 		cpfpResults, directResults, directFromCpfpResults, leafMap,
 	)
 	if err != nil {
@@ -915,7 +921,7 @@ func (h *TransferHandler) InitiateSwapPrimaryTransfer(ctx context.Context, req *
 		return h.initiateSwapPrimaryTransferConsensus(ctx, req)
 	}
 
-	return h.startTransferInternal(ctx, req.GetTransfer(), st.TransferTypePrimarySwapV3, adaptorPublicKey, keys.Public{}, keys.Public{}, true, &SwapV3Package{primaryTransferId: uuid.Nil})
+	return h.startTransferInternal(ctx, req.GetTransfer(), st.TransferTypePrimarySwapV3, adaptorPublicKey, keys.Public{}, keys.Public{}, true, &SwapV3Package{primaryTransferId: uuid.Nil, adaptorV2: req.GetAdaptorPublicKeys().GetAdaptorV2()})
 }
 
 // CounterLeafSwap initiates a leaf swap for the other side, signing refunds with an adaptor public key.
@@ -995,6 +1001,7 @@ func (h *TransferHandler) syncTransferInit(
 			AdaptorPublicKey:               cpfpAdaptorPubKey.Serialize(),
 			DirectAdaptorPublicKey:         directAdaptorPubKey.Serialize(),
 			DirectFromCpfpAdaptorPublicKey: directFromCpfpAdaptorPubKey.Serialize(),
+			AdaptorV2:                      swapV3Package.adaptorV2,
 		}
 		if transferType == st.TransferTypeCounterSwapV3 {
 			primaryTransferId = swapV3Package.primaryTransferId
@@ -1075,7 +1082,7 @@ func (h *TransferHandler) syncDeliverSenderKeyTweak(ctx context.Context, req *pb
 	return err
 }
 
-func signRefunds(ctx context.Context, config *so.Config, requests *pb.StartTransferRequest, leafMap map[string]*ent.TreeNode, cpfpAdaptorPubKey keys.Public, directAdaptorPubKey keys.Public, directFromCpfpAdaptorPubKey keys.Public, connectorTx []byte) ([]*pb.LeafRefundTxSigningResult, error) {
+func signRefunds(ctx context.Context, config *so.Config, requests *pb.StartTransferRequest, leafMap map[string]*ent.TreeNode, cpfpAdaptorPubKey keys.Public, directAdaptorPubKey keys.Public, directFromCpfpAdaptorPubKey keys.Public, cpfpAdaptorV2 bool, connectorTx []byte) ([]*pb.LeafRefundTxSigningResult, error) {
 	ctx, span := tracer.Start(ctx, "TransferHandler.signRefunds")
 	defer span.End()
 
@@ -1168,6 +1175,7 @@ func signRefunds(ctx context.Context, config *so.Config, requests *pb.StartTrans
 				VerifyingKey:      &leaf.VerifyingPubkey,
 				UserCommitment:    &cpfpUserNonceCommitment,
 				AdaptorPublicKey:  &cpfpAdaptorPubKey,
+				AdaptorV2:         cpfpAdaptorV2,
 			},
 		)
 		leafJobMap[cpfpJobID] = leaf
@@ -1386,6 +1394,7 @@ func SignRefundsWithPregeneratedNonce(
 	cpfpAdaptorPubKey keys.Public,
 	directAdaptorPubKey keys.Public,
 	directFromCpfpAdaptorPubKey keys.Public,
+	cpfpAdaptorV2 bool,
 	connectorTx []byte,
 ) (map[string]*helper.SigningResult, map[string]*helper.SigningResult, map[string]*helper.SigningResult, error) {
 	ctx, span := tracer.Start(ctx, "TransferHandler.signRefunds")
@@ -1481,6 +1490,7 @@ func SignRefundsWithPregeneratedNonce(
 				VerifyingKey:     &leaf.VerifyingPubkey,
 				UserCommitment:   &userNonceCommitment,
 				AdaptorPublicKey: &cpfpAdaptorPubKey,
+				AdaptorV2:        cpfpAdaptorV2,
 				Round1Packages:   round1Packages,
 			},
 		)
@@ -1693,6 +1703,7 @@ func AggregateSignatures(
 	cpfpAdaptorPubKey keys.Public,
 	directAdaptorPubKey keys.Public,
 	directFromCpfpAdaptorPubKey keys.Public,
+	cpfpAdaptorV2 bool,
 	cpfpSigningResultMap map[string]*helper.SigningResult,
 	directSigningResultMap map[string]*helper.SigningResult,
 	directFromCpfpSigningResultMap map[string]*helper.SigningResult,
@@ -1707,7 +1718,7 @@ func AggregateSignatures(
 
 	return aggregateSignaturesWithClient(
 		ctx, config, frostClient, transferID, pkg,
-		cpfpAdaptorPubKey, directAdaptorPubKey, directFromCpfpAdaptorPubKey,
+		cpfpAdaptorPubKey, directAdaptorPubKey, directFromCpfpAdaptorPubKey, cpfpAdaptorV2,
 		cpfpSigningResultMap, directSigningResultMap, directFromCpfpSigningResultMap,
 		leafMap,
 	)
@@ -1725,6 +1736,7 @@ func aggregateSignaturesWithClient(
 	cpfpAdaptorPubKey keys.Public,
 	directAdaptorPubKey keys.Public,
 	directFromCpfpAdaptorPubKey keys.Public,
+	cpfpAdaptorV2 bool,
 	cpfpSigningResultMap map[string]*helper.SigningResult,
 	directSigningResultMap map[string]*helper.SigningResult,
 	directFromCpfpSigningResultMap map[string]*helper.SigningResult,
@@ -1744,25 +1756,25 @@ func aggregateSignaturesWithClient(
 	}
 
 	batch := newFrostAggregationBatch(config)
-	addVariant := func(txKind string, signingResultMap map[string]*helper.SigningResult, userRefundMap map[string]*pb.UserSignedTxSigningJob, adaptorPubKey keys.Public) error {
+	addVariant := func(txKind string, signingResultMap map[string]*helper.SigningResult, userRefundMap map[string]*pb.UserSignedTxSigningJob, adaptorPubKey keys.Public, adaptorV2 bool) error {
 		for leafID, signingResult := range signingResultMap {
 			leaf, exists := leafMap[leafID]
 			if !exists {
 				return fmt.Errorf("leaf %s not found in leafMap", leafID)
 			}
-			if err := batch.addSigningResultJob(leafAggregationJobKey(leafID, txKind), signingResult, userRefundMap[leafID], leaf.VerifyingPubkey, leaf.OwnerSigningPubkey, adaptorPubKey); err != nil {
+			if err := batch.addSigningResultJob(leafAggregationJobKey(leafID, txKind), signingResult, userRefundMap[leafID], leaf.VerifyingPubkey, leaf.OwnerSigningPubkey, adaptorPubKey, adaptorV2); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	if err := addVariant(txKindCPFP, cpfpSigningResultMap, cpfpUserRefundMap, cpfpAdaptorPubKey); err != nil {
+	if err := addVariant(txKindCPFP, cpfpSigningResultMap, cpfpUserRefundMap, cpfpAdaptorPubKey, cpfpAdaptorV2); err != nil {
 		return nil, nil, nil, err
 	}
-	if err := addVariant(txKindDirect, directSigningResultMap, directUserRefundMap, directAdaptorPubKey); err != nil {
+	if err := addVariant(txKindDirect, directSigningResultMap, directUserRefundMap, directAdaptorPubKey, false); err != nil {
 		return nil, nil, nil, err
 	}
-	if err := addVariant(txKindDirectFromCPFP, directFromCpfpSigningResultMap, directFromCpfpUserRefundMap, directFromCpfpAdaptorPubKey); err != nil {
+	if err := addVariant(txKindDirectFromCPFP, directFromCpfpSigningResultMap, directFromCpfpUserRefundMap, directFromCpfpAdaptorPubKey, false); err != nil {
 		return nil, nil, nil, err
 	}
 
@@ -1815,16 +1827,16 @@ func aggregateClaimRefundSignatures(
 		if !exists {
 			return nil, fmt.Errorf("leaf %s not found", leafID)
 		}
-		if err := batch.addSigningResultJob(leafAggregationJobKey(leafID, txKindCPFP), signingResult, cpfpUserRefundMap[leafID], leaf.VerifyingPubkey, leaf.OwnerSigningPubkey, keys.Public{}); err != nil {
+		if err := batch.addSigningResultJob(leafAggregationJobKey(leafID, txKindCPFP), signingResult, cpfpUserRefundMap[leafID], leaf.VerifyingPubkey, leaf.OwnerSigningPubkey, keys.Public{}, false); err != nil {
 			return nil, err
 		}
 		if directResult, ok := directResults[leafID]; ok {
-			if err := batch.addSigningResultJob(leafAggregationJobKey(leafID, txKindDirect), directResult, directUserRefundMap[leafID], leaf.VerifyingPubkey, leaf.OwnerSigningPubkey, keys.Public{}); err != nil {
+			if err := batch.addSigningResultJob(leafAggregationJobKey(leafID, txKindDirect), directResult, directUserRefundMap[leafID], leaf.VerifyingPubkey, leaf.OwnerSigningPubkey, keys.Public{}, false); err != nil {
 				return nil, err
 			}
 		}
 		if directFromCpfpResult, ok := directFromCpfpResults[leafID]; ok {
-			if err := batch.addSigningResultJob(leafAggregationJobKey(leafID, txKindDirectFromCPFP), directFromCpfpResult, directFromCpfpUserRefundMap[leafID], leaf.VerifyingPubkey, leaf.OwnerSigningPubkey, keys.Public{}); err != nil {
+			if err := batch.addSigningResultJob(leafAggregationJobKey(leafID, txKindDirectFromCPFP), directFromCpfpResult, directFromCpfpUserRefundMap[leafID], leaf.VerifyingPubkey, leaf.OwnerSigningPubkey, keys.Public{}, false); err != nil {
 				return nil, err
 			}
 		}

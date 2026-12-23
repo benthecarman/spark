@@ -775,7 +775,7 @@ func buildSendTransferAggregationJobs(
 		if !ok {
 			return nil, fmt.Errorf("cpfp leaf %s not found in leaf map", leafID)
 		}
-		signingJob, err := buildSigningJobForRefund(ctx, job, leaf, leaf.RawTx, sendTransferJobID(transferID, leafID, "cpfp"), adaptorKeys.cpfpAdaptorPubKey)
+		signingJob, err := buildSigningJobForRefund(ctx, job, leaf, leaf.RawTx, sendTransferJobID(transferID, leafID, "cpfp"), adaptorKeys.cpfpAdaptorPubKey, adaptorKeys.cpfpAdaptorV2)
 		if err != nil {
 			return nil, fmt.Errorf("build cpfp signing job for leaf %s: %w", leafID, err)
 		}
@@ -788,7 +788,7 @@ func buildSendTransferAggregationJobs(
 		if !ok {
 			return nil, fmt.Errorf("direct leaf %s not found in leaf map", leafID)
 		}
-		signingJob, err := buildSigningJobForRefund(ctx, job, leaf, leaf.DirectTx, sendTransferJobID(transferID, leafID, "direct"), adaptorKeys.directAdaptorPubKey)
+		signingJob, err := buildSigningJobForRefund(ctx, job, leaf, leaf.DirectTx, sendTransferJobID(transferID, leafID, "direct"), adaptorKeys.directAdaptorPubKey, adaptorKeys.directAdaptorV2)
 		if err != nil {
 			return nil, fmt.Errorf("build direct signing job for leaf %s: %w", leafID, err)
 		}
@@ -801,7 +801,7 @@ func buildSendTransferAggregationJobs(
 		if !ok {
 			return nil, fmt.Errorf("direct-from-cpfp leaf %s not found in leaf map", leafID)
 		}
-		signingJob, err := buildSigningJobForRefund(ctx, job, leaf, leaf.RawTx, sendTransferJobID(transferID, leafID, "directFromCpfp"), adaptorKeys.directFromCpfpAdaptorPubKey)
+		signingJob, err := buildSigningJobForRefund(ctx, job, leaf, leaf.RawTx, sendTransferJobID(transferID, leafID, "directFromCpfp"), adaptorKeys.directFromCpfpAdaptorPubKey, adaptorKeys.directFromCpfpAdaptorV2)
 		if err != nil {
 			return nil, fmt.Errorf("build direct-from-cpfp signing job for leaf %s: %w", leafID, err)
 		}
@@ -826,6 +826,7 @@ func buildSigningJobForRefund(
 	parentTxBytes []byte,
 	jobID uuid.UUID,
 	adaptorPubKey keys.Public,
+	adaptorV2 bool,
 ) (*helper.SigningJobWithPregeneratedNonce, error) {
 	refundTx := job.RefundTx()
 	parentTx, err := common.TxFromRawTxBytes(parentTxBytes)
@@ -879,6 +880,7 @@ func buildSigningJobForRefund(
 		VerifyingKey:      new(leaf.VerifyingPubkey),
 		UserCommitment:    &userCommitment,
 		AdaptorPublicKey:  adaptorPubKeyRef,
+		AdaptorV2:         adaptorV2,
 		Round1Packages:    round1,
 	}, nil
 }
@@ -896,13 +898,13 @@ func buildSendTransferLocalSigningJobs(
 	adaptorKeys TransferAdaptorPublicKeys,
 ) ([]*pbinternal.SigningJob, error) {
 	jobs := make([]*pbinternal.SigningJob, 0)
-	addJob := func(job *transferpkg.RefundSigningJob, txKind string, parentTxBytes []byte, adaptorPubKey keys.Public) error {
+	addJob := func(job *transferpkg.RefundSigningJob, txKind string, parentTxBytes []byte, adaptorPubKey keys.Public, adaptorV2 bool) error {
 		leafID := job.LeafID().String()
 		leaf, ok := leafMap[leafID]
 		if !ok {
 			return fmt.Errorf("leaf %s not found in leaf map", leafID)
 		}
-		helperJob, err := buildSigningJobForRefund(ctx, job, leaf, parentTxBytes, sendTransferJobID(transferID, leafID, txKind), adaptorPubKey)
+		helperJob, err := buildSigningJobForRefund(ctx, job, leaf, parentTxBytes, sendTransferJobID(transferID, leafID, txKind), adaptorPubKey, adaptorV2)
 		if err != nil {
 			return err
 		}
@@ -919,7 +921,7 @@ func buildSendTransferLocalSigningJobs(
 		if !ok {
 			return nil, fmt.Errorf("cpfp leaf %s not found", leafID)
 		}
-		if err := addJob(job, "cpfp", leaf.RawTx, adaptorKeys.cpfpAdaptorPubKey); err != nil {
+		if err := addJob(job, "cpfp", leaf.RawTx, adaptorKeys.cpfpAdaptorPubKey, adaptorKeys.cpfpAdaptorV2); err != nil {
 			return nil, fmt.Errorf("build cpfp signing job for leaf %s: %w", leafID, err)
 		}
 	}
@@ -929,7 +931,7 @@ func buildSendTransferLocalSigningJobs(
 		if !ok {
 			return nil, fmt.Errorf("direct leaf %s not found", leafID)
 		}
-		if err := addJob(job, "direct", leaf.DirectTx, adaptorKeys.directAdaptorPubKey); err != nil {
+		if err := addJob(job, "direct", leaf.DirectTx, adaptorKeys.directAdaptorPubKey, adaptorKeys.directAdaptorV2); err != nil {
 			return nil, fmt.Errorf("build direct signing job for leaf %s: %w", leafID, err)
 		}
 	}
@@ -939,7 +941,7 @@ func buildSendTransferLocalSigningJobs(
 		if !ok {
 			return nil, fmt.Errorf("direct-from-cpfp leaf %s not found", leafID)
 		}
-		if err := addJob(job, "directFromCpfp", leaf.RawTx, adaptorKeys.directFromCpfpAdaptorPubKey); err != nil {
+		if err := addJob(job, "directFromCpfp", leaf.RawTx, adaptorKeys.directFromCpfpAdaptorPubKey, adaptorKeys.directFromCpfpAdaptorV2); err != nil {
 			return nil, fmt.Errorf("build direct-from-cpfp signing job for leaf %s: %w", leafID, err)
 		}
 	}

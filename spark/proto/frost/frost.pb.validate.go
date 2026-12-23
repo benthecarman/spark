@@ -2138,6 +2138,8 @@ func (m *FrostSigningJob) validate(all bool) error {
 
 	}
 
+	// no validation rules for AdaptorV2
+
 	if len(errors) > 0 {
 		return FrostSigningJobMultiError(errors)
 	}
@@ -2646,6 +2648,8 @@ func (m *AggregateFrostRequest) validate(all bool) error {
 		}
 
 	}
+
+	// no validation rules for AdaptorV2
 
 	if len(errors) > 0 {
 		return AggregateFrostRequestMultiError(errors)

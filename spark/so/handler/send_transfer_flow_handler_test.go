@@ -158,7 +158,7 @@ func TestFrostAggregationAddJobThreadsAdaptorPublicKey(t *testing.T) {
 
 	withAdaptor, err := buildSigningJobForRefund(ctx,
 		parseSendRefundJob(t, createSendTransferUserSignedJob(t, rng, leaf.ID.String(), refundRaw)),
-		leaf, leaf.RawTx, uuid.New(), adaptorPubKey)
+		leaf, leaf.RawTx, uuid.New(), adaptorPubKey, false)
 	require.NoError(t, err)
 	withAdaptorKey := leafAggregationJobKey(leaf.ID.String(), txKindCPFP)
 	require.NoError(t, batch.addJob(ctx, withAdaptorKey, withAdaptor, sharesFor(withAdaptor.JobID), leaf, []byte{0x02}))
@@ -167,7 +167,7 @@ func TestFrostAggregationAddJobThreadsAdaptorPublicKey(t *testing.T) {
 
 	withoutAdaptor, err := buildSigningJobForRefund(ctx,
 		parseSendRefundJob(t, createSendTransferUserSignedJob(t, rng, leaf.ID.String(), refundRaw)),
-		leaf, leaf.RawTx, uuid.New(), keys.Public{})
+		leaf, leaf.RawTx, uuid.New(), keys.Public{}, false)
 	require.NoError(t, err)
 	withoutAdaptorKey := leafAggregationJobKey(leaf.ID.String(), txKindDirect)
 	require.NoError(t, batch.addJob(ctx, withoutAdaptorKey, withoutAdaptor, sharesFor(withoutAdaptor.JobID), leaf, []byte{0x02}))
@@ -471,6 +471,7 @@ func TestBuildSigningJobForRefundValidatesParentOutpoint(t *testing.T) {
 		leaf.RawTx,
 		uuid.New(),
 		keys.Public{},
+		false,
 	)
 	require.NoError(t, err)
 
@@ -483,6 +484,7 @@ func TestBuildSigningJobForRefundValidatesParentOutpoint(t *testing.T) {
 		leaf.RawTx,
 		uuid.New(),
 		keys.Public{},
+		false,
 	)
 	require.ErrorContains(t, err, "refund tx input 0 must spend parent tx output 0")
 
@@ -497,6 +499,7 @@ func TestBuildSigningJobForRefundValidatesParentOutpoint(t *testing.T) {
 		leaf.RawTx,
 		uuid.New(),
 		keys.Public{},
+		false,
 	)
 	require.ErrorContains(t, err, "refund tx must have exactly 1 input")
 }
@@ -525,6 +528,7 @@ func TestBuildSigningJobForRefundThreadsAdaptorPublicKey(t *testing.T) {
 		leaf.RawTx,
 		uuid.New(),
 		adaptorPubKey,
+		false,
 	)
 	require.NoError(t, err)
 	require.NotNil(t, withAdaptor.AdaptorPublicKey)
@@ -532,6 +536,22 @@ func TestBuildSigningJobForRefundThreadsAdaptorPublicKey(t *testing.T) {
 	marshalled, err := marshalSigningJobHelper(withAdaptor)
 	require.NoError(t, err)
 	assert.Equal(t, adaptorPubKey.Serialize(), marshalled.GetAdaptorPublicKey())
+	assert.False(t, marshalled.GetAdaptorV2())
+
+	withAdaptorV2, err := buildSigningJobForRefund(
+		ctx,
+		parseSendRefundJob(t, createSendTransferUserSignedJob(t, rng, leaf.ID.String(), refundRaw)),
+		leaf,
+		leaf.RawTx,
+		uuid.New(),
+		adaptorPubKey,
+		true,
+	)
+	require.NoError(t, err)
+	marshalledV2, err := marshalSigningJobHelper(withAdaptorV2)
+	require.NoError(t, err)
+	assert.True(t, marshalledV2.GetAdaptorV2())
+	assert.Equal(t, adaptorPubKey.Serialize(), marshalledV2.GetAdaptorPublicKey())
 
 	withoutAdaptor, err := buildSigningJobForRefund(
 		ctx,
@@ -540,12 +560,14 @@ func TestBuildSigningJobForRefundThreadsAdaptorPublicKey(t *testing.T) {
 		leaf.RawTx,
 		uuid.New(),
 		keys.Public{},
+		false,
 	)
 	require.NoError(t, err)
 	assert.Nil(t, withoutAdaptor.AdaptorPublicKey)
 	marshalled, err = marshalSigningJobHelper(withoutAdaptor)
 	require.NoError(t, err)
 	assert.Empty(t, marshalled.GetAdaptorPublicKey())
+	assert.False(t, marshalled.GetAdaptorV2())
 }
 
 func TestBuildSendTransferAggregationJobsValidatesAllRefundPackageOutpoints(t *testing.T) {

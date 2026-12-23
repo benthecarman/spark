@@ -26,7 +26,7 @@ func TestSignRefundsWithPregeneratedNonce_NilPackage(t *testing.T) {
 		"test-transfer-id",
 		nil, // nil package
 		nil, // leafMap
-		keys.Public{}, keys.Public{}, keys.Public{},
+		keys.Public{}, keys.Public{}, keys.Public{}, false,
 		nil,
 	)
 	require.Error(t, err)
@@ -47,7 +47,7 @@ func TestSignRefundsWithPregeneratedNonce_LeafNotInMap(t *testing.T) {
 		"test-transfer-id",
 		pkg,
 		leafMap,
-		keys.Public{}, keys.Public{}, keys.Public{},
+		keys.Public{}, keys.Public{}, keys.Public{}, false,
 		nil,
 	)
 	require.Error(t, err)
@@ -68,7 +68,7 @@ func TestSignRefundsWithPregeneratedNonce_DirectLeafNotInMap(t *testing.T) {
 		"test-transfer-id",
 		pkg,
 		leafMap,
-		keys.Public{}, keys.Public{}, keys.Public{},
+		keys.Public{}, keys.Public{}, keys.Public{}, false,
 		nil,
 	)
 	require.Error(t, err)
@@ -89,7 +89,7 @@ func TestSignRefundsWithPregeneratedNonce_DirectFromCpfpLeafNotInMap(t *testing.
 		"test-transfer-id",
 		pkg,
 		leafMap,
-		keys.Public{}, keys.Public{}, keys.Public{},
+		keys.Public{}, keys.Public{}, keys.Public{}, false,
 		nil,
 	)
 	require.Error(t, err)
@@ -113,7 +113,7 @@ func TestSignRefundsRejectsMultiInputRefundWithoutConnector(t *testing.T) {
 			}},
 		},
 		map[string]*ent.TreeNode{leafID: leaf},
-		keys.Public{}, keys.Public{}, keys.Public{},
+		keys.Public{}, keys.Public{}, keys.Public{}, false,
 		nil,
 	)
 
@@ -143,7 +143,7 @@ func TestSignRefundsRejectsTooManyInputsWithoutConnector(t *testing.T) {
 			}},
 		},
 		map[string]*ent.TreeNode{leafID: leaf},
-		keys.Public{}, keys.Public{}, keys.Public{},
+		keys.Public{}, keys.Public{}, keys.Public{}, false,
 		nil,
 	)
 
@@ -174,7 +174,7 @@ func TestSignRefundsRejectsTooManyConnectorInputs(t *testing.T) {
 			}},
 		},
 		map[string]*ent.TreeNode{leafID: leaf},
-		keys.Public{}, keys.Public{}, keys.Public{},
+		keys.Public{}, keys.Public{}, keys.Public{}, false,
 		serializeTx(t, connectorTx),
 	)
 
@@ -351,7 +351,7 @@ func TestSignRefundsWithPregeneratedNonceRejectsMultiInputRefundWithoutConnector
 				"test-transfer-id",
 				pkg,
 				map[string]*ent.TreeNode{leafID: leaf},
-				keys.Public{}, keys.Public{}, keys.Public{},
+				keys.Public{}, keys.Public{}, keys.Public{}, false,
 				nil,
 			)
 

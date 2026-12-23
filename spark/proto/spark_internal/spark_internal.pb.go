@@ -449,8 +449,10 @@ type SigningJob struct {
 	// The user group's round-1 commitments, positions ascending and unique.
 	// Present exactly when the scheme is SIGNING_SCHEME_MPC_USER_GROUP.
 	SubuserCommitments []*frost.SubUserCommitment `protobuf:"bytes,9,rep,name=subuser_commitments,json=subuserCommitments,proto3" json:"subuser_commitments,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Version 2 adaptor signing, whose FROST binding factors include the adaptor point.
+	AdaptorV2     bool `protobuf:"varint,10,opt,name=adaptor_v2,json=adaptorV2,proto3" json:"adaptor_v2,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SigningJob) Reset() {
@@ -544,6 +546,13 @@ func (x *SigningJob) GetSubuserCommitments() []*frost.SubUserCommitment {
 		return x.SubuserCommitments
 	}
 	return nil
+}
+
+func (x *SigningJob) GetAdaptorV2() bool {
+	if x != nil {
+		return x.AdaptorV2
+	}
+	return false
 }
 
 type FrostRound2Request struct {
@@ -8086,7 +8095,7 @@ const file_spark_internal_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\fR\x05value:\x028\x01\"a\n" +
 	"\x13FrostRound1Response\x12J\n" +
-	"\x13signing_commitments\x18\x01 \x03(\v2\x19.common.SigningCommitmentR\x12signingCommitments\"\xb3\x04\n" +
+	"\x13signing_commitments\x18\x01 \x03(\v2\x19.common.SigningCommitmentR\x12signingCommitments\"\xd2\x04\n" +
 	"\n" +
 	"SigningJob\x12\x1f\n" +
 	"\x06job_id\x18\x01 \x01(\tB\b\xfaB\x05r\x03\xb0\x01\x01R\x05jobId\x12\x18\n" +
@@ -8098,7 +8107,10 @@ const file_spark_internal_proto_rawDesc = "" +
 	"\x10user_commitments\x18\x06 \x01(\v2\x19.common.SigningCommitmentR\x0fuserCommitments\x12,\n" +
 	"\x12adaptor_public_key\x18\a \x01(\fR\x10adaptorPublicKey\x12;\n" +
 	"\x0esigning_scheme\x18\b \x01(\x0e2\x14.frost.SigningSchemeR\rsigningScheme\x12I\n" +
-	"\x13subuser_commitments\x18\t \x03(\v2\x18.frost.SubUserCommitmentR\x12subuserCommitments\x1aY\n" +
+	"\x13subuser_commitments\x18\t \x03(\v2\x18.frost.SubUserCommitmentR\x12subuserCommitments\x12\x1d\n" +
+	"\n" +
+	"adaptor_v2\x18\n" +
+	" \x01(\bR\tadaptorV2\x1aY\n" +
 	"\x10CommitmentsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12/\n" +
 	"\x05value\x18\x02 \x01(\v2\x19.common.SigningCommitmentR\x05value:\x028\x01\"S\n" +

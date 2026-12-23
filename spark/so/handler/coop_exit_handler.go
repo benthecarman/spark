@@ -188,7 +188,7 @@ func (h *CooperativeExitHandler) CooperativeExitV2(ctx context.Context, req *pb.
 		return nil, sparkerrors.InvalidArgumentMissingField(fmt.Errorf("connector tx required for cooperative exit validation. Please upgrade to the latest SDK version"))
 	}
 
-	signingResults, err := signRefunds(ctx, h.config, req.GetTransfer(), leafMap, keys.Public{}, keys.Public{}, keys.Public{}, req.GetConnectorTx())
+	signingResults, err := signRefunds(ctx, h.config, req.GetTransfer(), leafMap, keys.Public{}, keys.Public{}, keys.Public{}, false, req.GetConnectorTx())
 	if err != nil {
 		return nil, fmt.Errorf("failed to sign refund transactions for transfer id %s exit id %s: %w", req.GetTransfer().GetTransferId(), req.GetExitId(), err)
 	}

@@ -1014,8 +1014,11 @@ type FrostSigningJob struct {
 	// share then binds both groups' commitments. Adaptor signatures are not
 	// supported in this scheme.
 	SubuserCommitments []*SubUserCommitment `protobuf:"bytes,10,rep,name=subuser_commitments,json=subuserCommitments,proto3" json:"subuser_commitments,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Version 2 adaptor signing, whose FROST binding factors include the
+	// adaptor point. Every signer and the aggregator must use the same version.
+	AdaptorV2     bool `protobuf:"varint,11,opt,name=adaptor_v2,json=adaptorV2,proto3" json:"adaptor_v2,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FrostSigningJob) Reset() {
@@ -1116,6 +1119,13 @@ func (x *FrostSigningJob) GetSubuserCommitments() []*SubUserCommitment {
 		return x.SubuserCommitments
 	}
 	return nil
+}
+
+func (x *FrostSigningJob) GetAdaptorV2() bool {
+	if x != nil {
+		return x.AdaptorV2
+	}
+	return false
 }
 
 // Signing request
@@ -1256,6 +1266,9 @@ type AggregateFrostRequest struct {
 	// verification, without per-position blame. Adaptor signatures are not
 	// supported in this scheme.
 	SubuserShares []*SubUserSignatureShare `protobuf:"bytes,11,rep,name=subuser_shares,json=subuserShares,proto3" json:"subuser_shares,omitempty"`
+	// Version 2 adaptor signing, whose FROST binding factors include the
+	// adaptor point. Must match the version used when the shares were signed.
+	AdaptorV2     bool `protobuf:"varint,12,opt,name=adaptor_v2,json=adaptorV2,proto3" json:"adaptor_v2,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1365,6 +1378,13 @@ func (x *AggregateFrostRequest) GetSubuserShares() []*SubUserSignatureShare {
 		return x.SubuserShares
 	}
 	return nil
+}
+
+func (x *AggregateFrostRequest) GetAdaptorV2() bool {
+	if x != nil {
+		return x.AdaptorV2
+	}
+	return false
 }
 
 // Aggregate frost response
@@ -1742,7 +1762,7 @@ const file_frost_proto_rawDesc = "" +
 	"\n" +
 	"commitment\x18\x02 \x01(\v2\x19.common.SigningCommitmentR\n" +
 	"commitment\x12'\n" +
-	"\x0fsignature_share\x18\x03 \x01(\fR\x0esignatureShare\"\xe8\x04\n" +
+	"\x0fsignature_share\x18\x03 \x01(\fR\x0esignatureShare\"\x87\x05\n" +
 	"\x0fFrostSigningJob\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\fR\amessage\x122\n" +
@@ -1755,7 +1775,9 @@ const file_frost_proto_rawDesc = "" +
 	"\x12adaptor_public_key\x18\b \x01(\fR\x10adaptorPublicKey\x12;\n" +
 	"\x0esigning_scheme\x18\t \x01(\x0e2\x14.frost.SigningSchemeR\rsigningScheme\x12I\n" +
 	"\x13subuser_commitments\x18\n" +
-	" \x03(\v2\x18.frost.SubUserCommitmentR\x12subuserCommitments\x1aY\n" +
+	" \x03(\v2\x18.frost.SubUserCommitmentR\x12subuserCommitments\x12\x1d\n" +
+	"\n" +
+	"adaptor_v2\x18\v \x01(\bR\tadaptorV2\x1aY\n" +
 	"\x10CommitmentsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12/\n" +
 	"\x05value\x18\x02 \x01(\v2\x19.common.SigningCommitmentR\x05value:\x028\x01\"u\n" +
@@ -1766,7 +1788,7 @@ const file_frost_proto_rawDesc = "" +
 	"\aresults\x18\x01 \x03(\v2%.frost.SignFrostResponse.ResultsEntryR\aresults\x1aQ\n" +
 	"\fResultsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12+\n" +
-	"\x05value\x18\x02 \x01(\v2\x15.common.SigningResultR\x05value:\x028\x01\"\x8a\a\n" +
+	"\x05value\x18\x02 \x01(\v2\x15.common.SigningResultR\x05value:\x028\x01\"\xa9\a\n" +
 	"\x15AggregateFrostRequest\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\fR\amessage\x12\\\n" +
 	"\x10signature_shares\x18\x02 \x03(\v21.frost.AggregateFrostRequest.SignatureSharesEntryR\x0fsignatureShares\x12S\n" +
@@ -1779,7 +1801,9 @@ const file_frost_proto_rawDesc = "" +
 	"\x12adaptor_public_key\x18\t \x01(\fR\x10adaptorPublicKey\x12;\n" +
 	"\x0esigning_scheme\x18\n" +
 	" \x01(\x0e2\x14.frost.SigningSchemeR\rsigningScheme\x12C\n" +
-	"\x0esubuser_shares\x18\v \x03(\v2\x1c.frost.SubUserSignatureShareR\rsubuserShares\x1aB\n" +
+	"\x0esubuser_shares\x18\v \x03(\v2\x1c.frost.SubUserSignatureShareR\rsubuserShares\x12\x1d\n" +
+	"\n" +
+	"adaptor_v2\x18\f \x01(\bR\tadaptorV2\x1aB\n" +
 	"\x14SignatureSharesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\fR\x05value:\x028\x01\x1a?\n" +

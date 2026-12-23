@@ -534,7 +534,7 @@ func TestAggregateSignaturesRoutesVariantSignaturesToTheRightLeaf(t *testing.T) 
 
 	cpfpSigs, directSigs, dfcSigs, err := aggregateSignaturesWithClient(
 		t.Context(), nil, client, uuid.NewString(), pkg,
-		keys.Public{}, keys.Public{}, keys.Public{},
+		keys.Public{}, keys.Public{}, keys.Public{}, false,
 		map[string]*helper.SigningResult{leafA: signingResult(1), leafB: signingResult(2)},
 		map[string]*helper.SigningResult{leafA: signingResult(3)},
 		map[string]*helper.SigningResult{leafB: signingResult(4)},

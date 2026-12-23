@@ -200,6 +200,7 @@ func frostRound2(
 				Commitments:      commitments,
 				UserCommitments:  userCommitmentProto,
 				AdaptorPublicKey: adaptorPublicKeyBytes,
+				AdaptorV2:        job.AdaptorV2,
 			}
 		}
 
@@ -249,6 +250,8 @@ type SigningJob struct {
 	UserCommitment *frost.SigningCommitment
 	// AdaptorPublicKey is the adaptor public key for the message.
 	AdaptorPublicKey *keys.Public
+	// AdaptorV2 selects version 2 adaptor signing (binding factors include the adaptor point).
+	AdaptorV2 bool
 	// SigningScheme is the explicit user-side scheme discriminant on the
 	// frost-signer wire; the zero value is the deployed single-user form.
 	// The signer branches on this value, never on which fields are populated.
