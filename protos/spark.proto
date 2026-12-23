@@ -1996,6 +1996,12 @@ enum TreeNodeStatus {
     // when it confirms — the SE never observes the broadcast. Terminal: the leaf
     // can no longer be used off-chain, and recovery is on L1.
     TREE_NODE_STATUS_WATCHTOWER_EXIT_RECOVERED = 15;
+    // A leaf whose outbound lightning send was returned. The HTLC refund
+    // signed for that transfer stays valid, so the leaf is owned but not
+    // spendable until the owner renews it through renew_leaf. Other transfer
+    // types return to AVAILABLE: their refunds only gain a witness together
+    // with the key tweak.
+    TREE_NODE_STATUS_RETURNED = 16;
 }
 
 message WalletSetting {

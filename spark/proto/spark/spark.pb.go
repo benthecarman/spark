@@ -840,6 +840,12 @@ const (
 	// when it confirms — the SE never observes the broadcast. Terminal: the leaf
 	// can no longer be used off-chain, and recovery is on L1.
 	TreeNodeStatus_TREE_NODE_STATUS_WATCHTOWER_EXIT_RECOVERED TreeNodeStatus = 15
+	// A leaf whose outbound lightning send was returned. The HTLC refund
+	// signed for that transfer stays valid, so the leaf is owned but not
+	// spendable until the owner renews it through renew_leaf. Other transfer
+	// types return to AVAILABLE: their refunds only gain a witness together
+	// with the key tweak.
+	TreeNodeStatus_TREE_NODE_STATUS_RETURNED TreeNodeStatus = 16
 )
 
 // Enum value maps for TreeNodeStatus.
@@ -861,6 +867,7 @@ var (
 		13: "TREE_NODE_STATUS_CONSOLIDATED",
 		14: "TREE_NODE_STATUS_WATCHTOWER_EXITED",
 		15: "TREE_NODE_STATUS_WATCHTOWER_EXIT_RECOVERED",
+		16: "TREE_NODE_STATUS_RETURNED",
 	}
 	TreeNodeStatus_value = map[string]int32{
 		"TREE_NODE_STATUS_CREATING":                  0,
@@ -879,6 +886,7 @@ var (
 		"TREE_NODE_STATUS_CONSOLIDATED":              13,
 		"TREE_NODE_STATUS_WATCHTOWER_EXITED":         14,
 		"TREE_NODE_STATUS_WATCHTOWER_EXIT_RECOVERED": 15,
+		"TREE_NODE_STATUS_RETURNED":                  16,
 	}
 )
 
@@ -15438,7 +15446,7 @@ const file_spark_proto_rawDesc = "" +
 	"\bRETURNED\x10\x04\x12 \n" +
 	"\x1cMISMATCHED_INVOICE_FINALIZED\x10\x05\x12\x1e\n" +
 	"\x1aMISMATCHED_INVOICE_PENDING\x10\x06\x12\x1f\n" +
-	"\x1bMISMATCHED_INVOICE_RETURNED\x10\a\"\x04\b\x03\x10\x03*\xc4\x04\n" +
+	"\x1bMISMATCHED_INVOICE_RETURNED\x10\a\"\x04\b\x03\x10\x03*\xe3\x04\n" +
 	"\x0eTreeNodeStatus\x12\x1d\n" +
 	"\x19TREE_NODE_STATUS_CREATING\x10\x00\x12\x1e\n" +
 	"\x1aTREE_NODE_STATUS_AVAILABLE\x10\x01\x12%\n" +
@@ -15456,7 +15464,8 @@ const file_spark_proto_rawDesc = "" +
 	"\x1eTREE_NODE_STATUS_PARENT_EXITED\x10\f\x12!\n" +
 	"\x1dTREE_NODE_STATUS_CONSOLIDATED\x10\r\x12&\n" +
 	"\"TREE_NODE_STATUS_WATCHTOWER_EXITED\x10\x0e\x12.\n" +
-	"*TREE_NODE_STATUS_WATCHTOWER_EXIT_RECOVERED\x10\x0f*r\n" +
+	"*TREE_NODE_STATUS_WATCHTOWER_EXIT_RECOVERED\x10\x0f\x12\x1d\n" +
+	"\x19TREE_NODE_STATUS_RETURNED\x10\x10*r\n" +
 	"\x10DelegationStatus\x12!\n" +
 	"\x1dDELEGATION_STATUS_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18DELEGATION_STATUS_ACTIVE\x10\x01\x12\x1d\n" +

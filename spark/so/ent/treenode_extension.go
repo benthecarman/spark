@@ -188,6 +188,9 @@ func TreeNodeStatusSchema(status pbspark.TreeNodeStatus) (st.TreeNodeStatus, err
 		return st.TreeNodeStatusWatchtowerExited, nil
 	case pbspark.TreeNodeStatus_TREE_NODE_STATUS_WATCHTOWER_EXIT_RECOVERED:
 		return st.TreeNodeStatusWatchtowerExitRecovered, nil
+	// Returned leaves are queryable so wallets can discover and renew them.
+	case pbspark.TreeNodeStatus_TREE_NODE_STATUS_RETURNED:
+		return st.TreeNodeStatusReturned, nil
 	default:
 		return "", fmt.Errorf("unknown tree node status: %s", status)
 	}
